@@ -1,0 +1,10 @@
+{
+  "name": "dev-collab",
+  "private": true,
+  "scripts": {
+    "dev:backend": "pnpm --filter backend dev",
+    "dev:frontend": "pnpm --filter frontend dev",
+    "dev": "pnpm --parallel --filter backend --filter frontend dev",
+    "test": "pnpm -r test"
+  }
+}
