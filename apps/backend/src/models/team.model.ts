@@ -1,0 +1,31 @@
+import { Schema, model, Types } from 'mongoose';
+
+export type TTeamMember = {
+  user: Types.ObjectId;
+  role: 'admin' | 'member';
+};
+
+export type TTeam = {
+  _id: Types.ObjectId;
+  name: string;
+  owner: Types.ObjectId;
+  members: TTeamMember[];
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const teamSchema = new Schema<TTeam>(
+  {
+    name: { type: String, required: true, minlength: 2, maxlength: 100 },
+    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    members: [
+      {
+        user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        role: { type: String, enum: ['admin', 'member'], default: 'member' },
+      },
+    ],
+  },
+  { timestamps: true }
+);
+
+export const Team = model<TTeam>('Team', teamSchema);
