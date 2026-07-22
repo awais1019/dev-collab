@@ -4,8 +4,11 @@ import { User } from '../models/user.model.js';
 import { RefreshToken } from '../models/refreshToken.model.js';
 import { AppError } from '../utils/AppError.js';
 import { signAccessToken } from '../utils/jwt.js';
-import type { CreateUserInput, LoginInput } from '@dev-collab/shared';
+import type { CreateUserInput, LoginInput, TAuthUser } from '@dev-collab/shared';
 import { BCRYPT_COST, REFRESH_TOKEN_BYTES, REFRESH_TOKEN_TTL_MS } from '../utils/constants.js';
+
+
+
 
 
 
@@ -48,17 +51,15 @@ export async function register(input: CreateUserInput) {
     user._id.toString(),
     user.role
   );
-
-  return {
-    user: {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    },
-    accessToken,
-    rawRefreshToken,
+   const publicUser: TAuthUser = {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
   };
+
+  return { user: publicUser, accessToken, rawRefreshToken };
+
 }
 
 export async function login(input: LoginInput) {
@@ -84,16 +85,15 @@ export async function login(input: LoginInput) {
     user.role
   );
 
-  return {
-    user: {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    },
-    accessToken,
-    rawRefreshToken,
+   const publicUser: TAuthUser = {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
   };
+
+  return { user: publicUser, accessToken, rawRefreshToken };
+
 }
 
 export async function refresh(rawRefreshToken: string | undefined) {
@@ -138,10 +138,12 @@ export async function getCurrentUser(userId: string) {
   if (!user) {
     throw new AppError('User not found', 404);
   }
-  return {
+   const publicUser: TAuthUser = {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
     role: user.role,
   };
+
+  return { user: publicUser };
 }

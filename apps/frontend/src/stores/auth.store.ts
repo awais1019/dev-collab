@@ -1,0 +1,109 @@
+import { ref, computed, type ComputedRef, type Ref } from 'vue';
+import { defineStore } from 'pinia';
+import type { TAuthUser, CreateUserInput, LoginInput } from '@dev-collab/shared';
+import {
+  registerRequest,
+  loginRequest,
+  refreshRequest,
+  logoutRequest,
+  meRequest,
+} from '../services/auth.service.js';
+
+
+
+
+
+
+export const useAuthStore = defineStore('auth', () => {
+  // state
+  const user = ref<TAuthUser | null>(null);
+  const accessToken = ref<string | null>(null);
+  const isLoading = ref(false);
+  const error = ref<string | null>(null);
+
+
+
+
+  // getters
+  const isAuthenticated = computed(() => !!user.value && !!accessToken.value);
+  
+  // actions
+  async function initAuth() {
+  try {
+    await tryRefresh();  // uses the httpOnly cookie to get a fresh access token
+    await fetchMe();      // now that we have a valid access token, fetch the user
+  } catch {
+    // no valid refresh cookie exists (or it's expired/revoked) — that's fine,
+    // just means the user isn't logged in; stay in the logged-out state silently
+    user.value = null;
+    accessToken.value = null;
+  }
+}
+  async function register(input: CreateUserInput) {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const res = await registerRequest(input);
+      user.value = res.user;
+      accessToken.value = res.accessToken;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? 'Registration failed';
+      throw err;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function login(input: LoginInput) {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const res = await loginRequest(input);
+      user.value = res.user;
+      accessToken.value = res.accessToken;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? 'Login failed';
+      throw err;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function logout() {
+    try {
+      await logoutRequest();
+    } finally {
+      user.value = null;
+      accessToken.value = null;
+    }
+  }
+
+  async function fetchMe() {
+    const res = await meRequest();
+    user.value = res.user;
+  }
+
+  async function tryRefresh() {
+    const res = await refreshRequest();
+    accessToken.value = res.accessToken;
+  }
+
+  function setAccessToken(token: string) {
+    accessToken.value = token;
+  }
+
+  return {
+    user,
+    accessToken,
+    isLoading,
+    error,
+    isAuthenticated,
+    register,
+    login,
+    logout,
+    fetchMe,
+    tryRefresh,
+    setAccessToken,
+    initAuth,
+  };
+});
