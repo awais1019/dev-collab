@@ -133,17 +133,15 @@ export async function logout(rawRefreshToken: string | undefined) {
 }
 
 
-export async function getCurrentUser(userId: string) {
+export async function getCurrentUser(userId: string): Promise<TAuthUser> {
   const user = await User.findById(userId);
   if (!user) {
     throw new AppError('User not found', 404);
   }
-   const publicUser: TAuthUser = {
+  return {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
     role: user.role,
   };
-
-  return { user: publicUser };
 }

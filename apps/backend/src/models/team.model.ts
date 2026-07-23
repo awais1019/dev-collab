@@ -1,5 +1,6 @@
 import { Schema, model, Types } from 'mongoose';
 
+
 export type TTeamMember = {
   user: Types.ObjectId;
   role: 'admin' | 'member';
@@ -9,7 +10,7 @@ export type TTeam = {
   _id: Types.ObjectId;
   name: string;
   owner: Types.ObjectId;
-  members: TTeamMember[];
+  members: Types.DocumentArray<TTeamMember>;
   createdAt: Date;
   updatedAt: Date;
 };

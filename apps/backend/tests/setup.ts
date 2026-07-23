@@ -1,18 +1,22 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import 'dotenv/config';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
-let mongod: MongoMemoryServer;
+
+let replset: MongoMemoryReplSet;
 
 export async function connectTestDB() {
-  mongod = await MongoMemoryServer.create();
-  const uri = mongod.getUri();
+  replset = await MongoMemoryReplSet.create({
+    replSet: { count: 1 }, // single-node replica set — enough to support transactions
+  });
+  const uri = replset.getUri();
   await mongoose.connect(uri);
 }
 
 export async function disconnectTestDB() {
   await mongoose.disconnect();
-  await mongod.stop();
+  await replset.stop();
 }
 
 export async function clearTestDB() {

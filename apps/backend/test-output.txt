@@ -1,0 +1,194 @@
+(node:12564) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[12:46:06.503] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 246
+[12:46:06.734] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 217
+[12:46:06.739] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 409
+    }
+    responseTime: 3
+[12:46:06.761] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 400
+    }
+    responseTime: 4
+[12:46:06.992] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 220
+[12:46:07.211] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/login"
+    }
+    res: {
+      "statusCode": 200
+    }
+    responseTime: 215
+[12:46:07.434] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 216
+[12:46:07.648] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/login"
+    }
+    res: {
+      "statusCode": 401
+    }
+    responseTime: 211
+[12:46:07.658] INFO (12564): request completed
+    req: {
+      "method": "GET",
+      "url": "/api/auth/me"
+    }
+    res: {
+      "statusCode": 401
+    }
+    responseTime: 1
+[12:46:07.881] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 216
+[12:46:07.888] INFO (12564): request completed
+    req: {
+      "method": "GET",
+      "url": "/api/auth/me"
+    }
+    res: {
+      "statusCode": 200
+    }
+    responseTime: 5
+  console.log
+    RESPONSE BODY: {"user":{"user":{"id":"6a61c6bfeb6803b60ec9860c","name":"Test User","email":"test@example.com","role":"user"}}}
+
+      at Object.<anonymous> (tests/auth.test.ts:83:11)
+
+[12:46:08.128] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 215
+[12:46:08.137] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/refresh"
+    }
+    res: {
+      "statusCode": 200
+    }
+    responseTime: 8
+  console.log
+    {"user":{"id":"6a61c6c0eb6803b60ec9860e","name":"Test User","email":"test@example.com","role":"user"},"accessToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2YTYxYzZjMGViNjgwM2I2MGVjOTg2MGUiLCJyb2xlIjoidXNlciIsImlhdCI6MTc4NDc5Mjc2OCwiZXhwIjoxNzg0NzkzNjY4fQ.ZXkfUQ4bqZlxs40XTm_fLaF51jHns6MCHXgkFkevcS8"}
+
+      at Object.<anonymous> (tests/auth.test.ts:96:13)
+
+[12:46:08.371] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/register"
+    }
+    res: {
+      "statusCode": 201
+    }
+    responseTime: 225
+Thu, 23 Jul 2026 07:46:08 GMT express deprecated res.clearCookie: Passing "options.maxAge" is deprecated. In v5.0.0 of Express, this option will be ignored, as res.clearCookie will automatically set cookies to expire immediately. Please update your code to omit this option. at src/controllers/auth.controller.ts:44:13
+[12:46:08.376] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/logout"
+    }
+    res: {
+      "statusCode": 204
+    }
+    responseTime: 4
+[12:46:08.379] INFO (12564): request completed
+    req: {
+      "method": "POST",
+      "url": "/api/auth/refresh"
+    }
+    res: {
+      "statusCode": 401
+    }
+    responseTime: 2
+FAIL tests/auth.test.ts
+  POST /api/auth/register
+    ✓ registers with valid data and excludes password from response (272 ms)
+    ✓ rejects duplicate email with 409 (237 ms)
+    ✓ rejects invalid data (short password) with 400 (17 ms)
+  POST /api/auth/login
+    ✓ logs in with correct credentials (447 ms)
+    ✓ rejects wrong password with generic 401 message (438 ms)
+  GET /api/auth/me
+    ✓ rejects request with no token (8 ms)
+    ✕ returns current user with a valid token (244 ms)
+  POST /api/auth/refresh + logout
+    ✓ issues a new access token with a valid refresh cookie (232 ms)
+    ✓ rejects refresh after logout (revoked token) (241 ms)
+
+  ● GET /api/auth/me › returns current user with a valid token
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "test@example.com"
+    Received: undefined
+
+      84 |
+      85 |   expect(res.status).toBe(200);
+    > 86 |   expect(res.body.user.email).toBe(validUser.email);
+         |                               ^
+      87 | });
+      88 | });
+      89 |
+
+      at Object.<anonymous> (tests/auth.test.ts:86:31)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 8 passed, 9 total
+Snapshots:   0 total
+Time:        3.53 s
+Ran all test suites matching tests/auth.test.ts.

@@ -72,17 +72,18 @@ describe('GET /api/auth/me', () => {
     expect(res.status).toBe(401);
   });
 
-  it('returns current user with a valid token', async () => {
-    const registerRes = await request(app).post('/api/auth/register').send(validUser);
-    const token = registerRes.body.accessToken;
+ it('returns current user with a valid token', async () => {
+  const registerRes = await request(app).post('/api/auth/register').send(validUser);
+  const token = registerRes.body.accessToken;
 
-    const res = await request(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`);
+  const res = await request(app)
+    .get('/api/auth/me')
+    .set('Authorization', `Bearer ${token}`);
 
-    expect(res.status).toBe(200);
-    expect(res.body.user.email).toBe(validUser.email);
-  });
+
+  expect(res.status).toBe(200);
+  expect(res.body.user.email).toBe(validUser.email);
+});
 });
 
 describe('POST /api/auth/refresh + logout', () => {
@@ -91,6 +92,7 @@ describe('POST /api/auth/refresh + logout', () => {
     const cookie = registerRes.headers['set-cookie'];
 
     const res = await request(app).post('/api/auth/refresh').set('Cookie', cookie);
+    console.log(JSON.stringify(registerRes.body));
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toBeDefined();
   });
