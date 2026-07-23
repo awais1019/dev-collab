@@ -1,12 +1,14 @@
 import { HydratedDocument } from "mongoose";
 import { TTeam } from "../models/team.model.ts";
 import type { TAccessTokenPayload } from "../utils/jwt.js";
+import { TProject } from "../models/project.model.ts";
 
 declare global {
   namespace Express {
     interface Request {
       user?: TAccessTokenPayload;
       team?: HydratedDocument<TTeam>;
+      project?: HydratedDocument<TProject>;
     }
   }
 }

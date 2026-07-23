@@ -8,6 +8,7 @@ import { errorHandler } from './utils/AppError.js';
 import { pinoHttp } from 'pino-http';
 import { logger } from './config/logger.js';
 import teamRoutes from './routes/team.routes.js';
+import { teamProjectsRouter, projectsRouter } from './routes/project.routes.js';
 
 const app = express();
 
@@ -28,9 +29,13 @@ app.use(cookieParser());
 app.use(mongoSanitize());
 app.use('/api/auth', authRoutes);
 app.use('/api/teams', teamRoutes);
+
+app.use('/api/teams/:teamId/projects', teamProjectsRouter);
+app.use('/api/projects', projectsRouter);
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 app.use(errorHandler);
+
 
 export default app;
