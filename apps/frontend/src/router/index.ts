@@ -8,7 +8,7 @@ const router = createRouter({
       path: "/login",
       name: "login",
       component: () => import("../views/LoginView.vue"),
-    }, 
+    },
     {
       path: "/register",
       name: "register",
@@ -23,6 +23,18 @@ const router = createRouter({
     {
       path: "/",
       redirect: "/dashboard",
+    },
+    {
+      path: "/teams",
+      name: "teams",
+      component: () => import("../views/TeamListView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/teams/:id",
+      name: "team-detail",
+      component: () => import("../views/TeamDetailView.vue"),
+      meta: { requiresAuth: true },
     },
   ],
 });

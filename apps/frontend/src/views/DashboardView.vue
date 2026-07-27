@@ -8,5 +8,6 @@ const authStore = useAuthStore();
     <h1 class="text-xl font-semibold">Dashboard</h1>
     <p>Welcome, {{ authStore.user?.name }}</p>
     <button @click="authStore.logout()" class="mt-4 text-sm text-red-500">Log out</button>
+    <router-link to="/teams" class="text-blue-600 text-sm">My Teams</router-link>
   </div>
 </template>
