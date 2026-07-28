@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import type { TTaskResponse } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import CommentList from "./CommentList.vue";
+import CommentForm from "./CommentForm.vue";
 
 const props = defineProps<{
   task: TTaskResponse;
@@ -24,6 +26,14 @@ const STATUS_OPTIONS: TTaskResponse["status"][] = [
   "in-progress",
   "done",
 ];
+
+// TaskCard had no expand/detail state before comments — this is that pattern.
+// CommentList/CommentForm only mount while expanded (v-if below), which is
+// what keeps comments from being fetched for every task on initial board load.
+const isExpanded = ref(false);
+function toggleExpanded() {
+  isExpanded.value = !isExpanded.value;
+}
 
 // UI-convenience only — hides buttons the backend would reject anyway.
 // Real enforcement is assertCanManageTask() in task.service.ts (backend):
@@ -102,6 +112,15 @@ async function handleStatusChange(event: Event) {
           Delete
         </button>
       </div>
+    </div>
+
+    <button class="text-xs text-gray-500 pt-1" @click="toggleExpanded">
+      {{ isExpanded ? "▾" : "▸" }} Comments
+    </button>
+
+    <div v-if="isExpanded" class="space-y-2 pt-1 border-t">
+      <CommentList :task-id="task._id" />
+      <CommentForm :task-id="task._id" />
     </div>
   </div>
 </template>

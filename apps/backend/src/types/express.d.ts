@@ -3,6 +3,7 @@ import { TTeam } from "../models/team.model.ts";
 import type { TAccessTokenPayload } from "../utils/jwt.js";
 import { TProject } from "../models/project.model.ts";
 import { TTask } from "../models/task.model.ts";
+import { TComment } from "../models/comment.model.ts";
 
 declare global {
   namespace Express {
@@ -11,6 +12,7 @@ declare global {
       team?: HydratedDocument<TTeam>;
       project?: HydratedDocument<TProject>;
       task?: HydratedDocument<TTask>;
+      comment?: HydratedDocument<TComment>;
     }
   }
 }
