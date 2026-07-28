@@ -1,0 +1,136 @@
+import { ref } from "vue";
+import { defineStore } from "pinia";
+import type {
+  TTaskResponse,
+  CreateTaskInput,
+  UpdateTaskInput,
+} from "@dev-collab/shared";
+import {
+  fetchTasksRequest,
+  fetchTaskByIdRequest,
+  createTaskRequest,
+  updateTaskRequest,
+  changeStatusRequest,
+  changeAssigneesRequest,
+  deleteTaskRequest,
+} from "../services/task.service.js";
+
+export const useTaskStore = defineStore("task", () => {
+  const tasks = ref<TTaskResponse[]>([]);
+  const currentTask = ref<TTaskResponse | null>(null);
+  // kept in state for a future server-side status filter (e.g. a column-scoped
+  // refetch); the board itself fetches everything and groups client-side, so
+  // this isn't set/read by TaskBoard today.
+  const statusFilter = ref<TTaskResponse["status"] | null>(null);
+  const loading = ref(false);
+  const error = ref<string | null>(null);
+
+  async function fetchTasks(projectId: string) {
+    loading.value = true;
+    error.value = null;
+    try {
+      tasks.value = await fetchTasksRequest(
+        projectId,
+        statusFilter.value ?? undefined,
+      );
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to load tasks";
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function fetchTaskById(id: string) {
+    loading.value = true;
+    error.value = null;
+    try {
+      currentTask.value = await fetchTaskByIdRequest(id);
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to load task";
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function createTask(projectId: string, input: CreateTaskInput) {
+    error.value = null;
+    try {
+      const task = await createTaskRequest(projectId, input);
+      tasks.value.push(task);
+      return task;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to create task";
+      throw err;
+    }
+  }
+
+  function replaceInState(updated: TTaskResponse) {
+    const index = tasks.value.findIndex((t) => t._id === updated._id);
+    if (index !== -1) tasks.value[index] = updated;
+    if (currentTask.value?._id === updated._id) currentTask.value = updated;
+  }
+
+  async function updateTask(id: string, input: UpdateTaskInput) {
+    error.value = null;
+    try {
+      const updated = await updateTaskRequest(id, input);
+      replaceInState(updated);
+      return updated;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to update task";
+      throw err;
+    }
+  }
+
+  async function changeStatus(id: string, status: TTaskResponse["status"]) {
+    error.value = null;
+    try {
+      const updated = await changeStatusRequest(id, status);
+      replaceInState(updated);
+      return updated;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to change task status";
+      throw err;
+    }
+  }
+
+  async function changeAssignees(id: string, assigneeIds: string[]) {
+    error.value = null;
+    try {
+      const updated = await changeAssigneesRequest(id, assigneeIds);
+      replaceInState(updated);
+      return updated;
+    } catch (err: any) {
+      error.value =
+        err.response?.data?.error ?? "Failed to change task assignees";
+      throw err;
+    }
+  }
+
+  async function deleteTask(id: string) {
+    error.value = null;
+    try {
+      await deleteTaskRequest(id);
+      tasks.value = tasks.value.filter((t) => t._id !== id);
+      if (currentTask.value?._id === id) currentTask.value = null;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to delete task";
+      throw err;
+    }
+  }
+
+  return {
+    tasks,
+    currentTask,
+    statusFilter,
+    loading,
+    error,
+    fetchTasks,
+    fetchTaskById,
+    createTask,
+    updateTask,
+    changeStatus,
+    changeAssignees,
+    deleteTask,
+  };
+});

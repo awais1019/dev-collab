@@ -50,7 +50,13 @@ export async function updateTask(
   next: NextFunction,
 ) {
   try {
-    const task = await taskService.updateTask(req.task!, req.body);
+    const task = await taskService.updateTask(
+      req.task!,
+      req.project!,
+      req.team!,
+      req.user!.userId,
+      req.body,
+    );
     res.status(200).json({ task });
   } catch (err) {
     next(err);
@@ -98,7 +104,12 @@ export async function deleteTask(
   next: NextFunction,
 ) {
   try {
-    await taskService.deleteTask(req.task!);
+    await taskService.deleteTask(
+      req.task!,
+      req.project!,
+      req.team!,
+      req.user!.userId,
+    );
     res.status(200).json({ message: "Task deleted" });
   } catch (err) {
     next(err);
