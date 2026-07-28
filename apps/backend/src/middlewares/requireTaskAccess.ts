@@ -9,7 +9,7 @@ import { AppError } from "../utils/AppError.js";
 export function requireTaskAccess(...allowedRoles: Array<"admin" | "member">) {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {
-      const task = await Task.findById(req.params.id);
+      const task = await Task.findById(req.params.id ?? req.params.taskId);
       if (!task) {
         return next(new AppError("Task not found", 404));
       }

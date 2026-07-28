@@ -10,6 +10,7 @@ import { logger } from "./config/logger.js";
 import teamRoutes from "./routes/team.routes.js";
 import { teamProjectsRouter, projectsRouter } from "./routes/project.routes.js";
 import { projectTasksRouter, tasksRouter } from "./routes/task.routes.js";
+import { taskCommentsRouter, commentsRouter } from "./routes/comment.routes.js";
 
 const app = express();
 
@@ -38,7 +39,9 @@ app.use("/api/teams", teamRoutes);
 app.use("/api/teams/:teamId/projects", teamProjectsRouter);
 app.use("/api/projects/:projectId/tasks", projectTasksRouter);
 app.use("/api/projects", projectsRouter);
+app.use("/api/tasks/:taskId/comments", taskCommentsRouter);
 app.use("/api/tasks", tasksRouter);
+app.use("/api/comments", commentsRouter);
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
