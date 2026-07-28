@@ -36,6 +36,18 @@ const router = createRouter({
       component: () => import("../views/TeamDetailView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/teams/:teamId/projects",
+      name: "team-projects",
+      component: () => import("../views/ProjectListView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/projects/:id",
+      name: "project-detail",
+      component: () => import("../views/ProjectDetailView.vue"),
+      meta: { requiresAuth: true },
+    },
   ],
 });
 
