@@ -7,6 +7,8 @@ import { useProjectStore } from "../stores/project.store.js";
 import { useTaskStore } from "../stores/task.store.js";
 import CommentList from "./CommentList.vue";
 import CommentForm from "./CommentForm.vue";
+import AttachmentList from "./AttachmentList.vue";
+import AttachmentUploadForm from "./AttachmentUploadForm.vue";
 
 const props = defineProps<{
   task: TTaskResponse;
@@ -115,12 +117,21 @@ async function handleStatusChange(event: Event) {
     </div>
 
     <button class="text-xs text-gray-500 pt-1" @click="toggleExpanded">
-      {{ isExpanded ? "▾" : "▸" }} Comments
+      {{ isExpanded ? "▾" : "▸" }} Details
     </button>
 
-    <div v-if="isExpanded" class="space-y-2 pt-1 border-t">
-      <CommentList :task-id="task._id" />
-      <CommentForm :task-id="task._id" />
+    <div v-if="isExpanded" class="space-y-3 pt-1 border-t">
+      <div>
+        <h5 class="text-xs font-semibold text-gray-600 mb-1">Attachments</h5>
+        <AttachmentList :task="task" :can-manage="canManage" />
+        <AttachmentUploadForm :task-id="task._id" class="mt-1.5" />
+      </div>
+
+      <div>
+        <h5 class="text-xs font-semibold text-gray-600 mb-1">Comments</h5>
+        <CommentList :task-id="task._id" />
+        <CommentForm :task-id="task._id" />
+      </div>
     </div>
   </div>
 </template>

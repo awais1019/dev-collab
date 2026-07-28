@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
+import path from "node:path";
 import * as taskService from "../services/task.service.js";
+import { AppError } from "../utils/AppError.js";
 
 export async function listProjectTasks(
   req: Request,
@@ -111,6 +113,68 @@ export async function deleteTask(
       req.user!.userId,
     );
     res.status(200).json({ message: "Task deleted" });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function uploadAttachment(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    if (!req.file) {
+      throw new AppError("No file uploaded", 400);
+    }
+    const task = await taskService.addAttachment(
+      req.task!,
+      req.file,
+      req.user!.userId,
+    );
+    res.status(201).json({ task });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadAttachment(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const attachment = taskService.getAttachment(
+      req.task!,
+      req.params.attachmentId! as string,
+    );
+    const filePath = path.join(
+      process.cwd(),
+      "uploads",
+      "tasks",
+      req.task!._id.toString(),
+      attachment.filename,
+    );
+    res.download(filePath, attachment.originalName);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteAttachment(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const task = await taskService.deleteAttachment(
+      req.task!,
+      req.project!,
+      req.team!,
+      req.params.attachmentId! as string,
+      req.user!.userId,
+    );
+    res.status(200).json({ task });
   } catch (err) {
     next(err);
   }

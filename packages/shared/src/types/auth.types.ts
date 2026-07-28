@@ -2,7 +2,8 @@ export type TAuthUser = {
   id: string;
   name: string;
   email: string;
-  role: 'user' | 'admin';
+  role: "user" | "admin";
+  avatarUrl?: string;
 };
 
 export type TAuthResponse = {

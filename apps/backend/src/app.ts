@@ -1,4 +1,5 @@
 import express from "express";
+import path from "node:path";
 import cors from "cors";
 import helmet from "helmet";
 import mongoSanitize from "express-mongo-sanitize";
@@ -34,6 +35,21 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 app.use(mongoSanitize());
+
+// public avatar images — helmet's default Cross-Origin-Resource-Policy is
+// 'same-origin', which would silently block the frontend (a different
+// origin, :5173) from loading these <img> tags. Scoped just to this static
+// mount, not weakened globally, so every JSON API response keeps the
+// stricter default.
+app.use(
+  "/uploads/avatars",
+  (req, res, next) => {
+    res.set("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static(path.join(process.cwd(), "uploads", "avatars")),
+);
+
 app.use("/api/auth", authRoutes);
 app.use("/api/teams", teamRoutes);
 
