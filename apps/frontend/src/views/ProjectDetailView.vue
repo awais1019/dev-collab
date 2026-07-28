@@ -2,14 +2,32 @@
 import { onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useProjectStore } from "../stores/project.store.js";
+import { useTeamStore } from "../stores/team.store.js";
+import { useTaskStore } from "../stores/task.store.js";
+import TaskBoard from "../components/TaskBoard.vue";
 
 const route = useRoute();
 const projectStore = useProjectStore();
+const teamStore = useTeamStore();
+const taskStore = useTaskStore();
 
 const projectId = route.params.id as string;
 
-onMounted(() => {
-  projectStore.fetchProjectById(projectId);
+onMounted(async () => {
+  await projectStore.fetchProjectById(projectId);
+
+  // load the parent team on direct navigation/refresh — TaskCard's
+  // permission check and TaskFormModal's assignee picker both need
+  // teamStore.currentTeam.members, same auto-load decision as ProjectListView.
+  const project = projectStore.currentProject;
+  if (
+    project &&
+    (!teamStore.currentTeam || teamStore.currentTeam._id !== project.team)
+  ) {
+    await teamStore.fetchTeamById(project.team);
+  }
+
+  await taskStore.fetchTasks(projectId);
 });
 </script>
 
@@ -40,18 +58,7 @@ onMounted(() => {
         {{ projectStore.currentProject.description }}
       </p>
 
-      <!--
-        TASK BOARD PLACEHOLDER
-        The Task list/kanban board for this project mounts here (Day 8+, see
-        docs/ROADMAP.md). Tasks need a 3-hop permission middleware
-        (Task→Project→Team) on the backend, same shape as requireProjectTeamRole,
-        not built yet — this view intentionally stops at project details for now.
-      -->
-      <div
-        class="border border-dashed rounded-lg p-6 text-center text-sm text-gray-400"
-      >
-        Task board coming soon
-      </div>
+      <TaskBoard :project-id="projectId" />
     </div>
   </div>
 </template>

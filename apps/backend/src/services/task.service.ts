@@ -3,6 +3,7 @@ import type { HydratedDocument } from "mongoose";
 import { Task } from "../models/task.model.js";
 import type { TTask } from "../models/task.model.js";
 import type { TTeam } from "../models/team.model.js";
+import type { TProject } from "../models/project.model.js";
 import { ActivityLog } from "../models/activityLog.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
@@ -62,8 +63,39 @@ export async function getTaskById(task: HydratedDocument<TTask>) {
   return task;
 }
 
+// edit/delete gate — team-admin OR an assignee of this task OR the parent
+// project's owner. Deliberately an OR, same shape as project.service.ts's
+// assertCanManageProject. Status changes and assignee changes stay open to
+// any team member (requireTaskAccess already covers that) — this check is
+// only called from updateTask/deleteTask.
+function assertCanManageTask(
+  task: HydratedDocument<TTask>,
+  project: HydratedDocument<TProject>,
+  team: HydratedDocument<TTeam>,
+  requestingUserId: string,
+) {
+  const membership = team.members.find(
+    (m) => m.user.toString() === requestingUserId,
+  );
+  const isTeamAdmin = membership?.role === "admin";
+  const isAssignee = task.assignees.some(
+    (a) => a.toString() === requestingUserId,
+  );
+  const isProjectOwner = project.owner.toString() === requestingUserId;
+
+  if (!isTeamAdmin && !isAssignee && !isProjectOwner) {
+    throw new AppError(
+      "Only a team admin, an assignee, or the project owner can modify this task",
+      403,
+    );
+  }
+}
+
 export async function updateTask(
   task: HydratedDocument<TTask>,
+  project: HydratedDocument<TProject>,
+  team: HydratedDocument<TTeam>,
+  requestingUserId: string,
   updates: {
     title?: string;
     description?: string;
@@ -71,6 +103,8 @@ export async function updateTask(
     dueDate?: Date;
   },
 ) {
+  assertCanManageTask(task, project, team, requestingUserId);
+
   if (updates.title !== undefined) task.title = updates.title;
   if (updates.description !== undefined) task.description = updates.description;
   if (updates.priority !== undefined) task.priority = updates.priority;
@@ -157,7 +191,13 @@ export async function updateTaskAssignees(
   return task;
 }
 
-export async function deleteTask(task: HydratedDocument<TTask>) {
+export async function deleteTask(
+  task: HydratedDocument<TTask>,
+  project: HydratedDocument<TProject>,
+  team: HydratedDocument<TTeam>,
+  requestingUserId: string,
+) {
+  assertCanManageTask(task, project, team, requestingUserId);
   // tasks have no soft-delete rule (unlike Projects) — hard delete
   await task.deleteOne();
 }

@@ -211,6 +211,74 @@ describe("Tasks", () => {
     expect(getRes.status).toBe(404);
   });
 
+  it("blocks a plain team member (not admin, not assignee, not project owner) from editing/deleting a task", async () => {
+    const { token: ownerToken } = await registerUser("owner8@example.com");
+    const { token: memberToken } = await registerUser("member8@example.com");
+    const team = await createTeam(ownerToken, "Team 8");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ email: "member8@example.com" });
+
+    const project = await createProject(ownerToken, team._id, "Project H");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "Task H" });
+    const taskId = createRes.body.task._id;
+
+    const updateRes = await request(app)
+      .patch(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ title: "Hijacked" });
+    expect(updateRes.status).toBe(403);
+
+    const deleteRes = await request(app)
+      .delete(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(deleteRes.status).toBe(403);
+  });
+
+  it("lets a task assignee (who is neither team admin nor project owner) edit the task — proves the OR rule", async () => {
+    const { token: ownerToken } = await registerUser("owner9@example.com");
+    const { userId: memberUserId, token: memberToken } = await registerUser(
+      "member9@example.com",
+    );
+    const team = await createTeam(ownerToken, "Team 9");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ email: "member9@example.com" });
+
+    const project = await createProject(ownerToken, team._id, "Project I");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "Task I" });
+    const taskId = createRes.body.task._id;
+
+    // still blocked before being assigned
+    const blockedRes = await request(app)
+      .patch(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ title: "Should still fail" });
+    expect(blockedRes.status).toBe(403);
+
+    await request(app)
+      .patch(`/api/tasks/${taskId}/assignees`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ assignees: [memberUserId] });
+
+    const updateRes = await request(app)
+      .patch(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ title: "Task I updated by assignee" });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.task.title).toBe("Task I updated by assignee");
+  });
+
   it("filters by ?status= using the compound index", async () => {
     const { token } = await registerUser("owner7@example.com");
     const team = await createTeam(token, "Team 7");
