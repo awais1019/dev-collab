@@ -1,41 +1,47 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import mongoSanitize from 'express-mongo-sanitize';
-import cookieParser from 'cookie-parser';
-import authRoutes from './routes/auth.routes.js';
-import { errorHandler } from './utils/AppError.js';
-import { pinoHttp } from 'pino-http';
-import { logger } from './config/logger.js';
-import teamRoutes from './routes/team.routes.js';
-import { teamProjectsRouter, projectsRouter } from './routes/project.routes.js';
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import mongoSanitize from "express-mongo-sanitize";
+import cookieParser from "cookie-parser";
+import authRoutes from "./routes/auth.routes.js";
+import { errorHandler } from "./utils/AppError.js";
+import { pinoHttp } from "pino-http";
+import { logger } from "./config/logger.js";
+import teamRoutes from "./routes/team.routes.js";
+import { teamProjectsRouter, projectsRouter } from "./routes/project.routes.js";
+import { projectTasksRouter, tasksRouter } from "./routes/task.routes.js";
 
 const app = express();
 
 app.use(helmet());
-app.use(cors({
-  origin: 'http://localhost:5173', // your Vite dev server's origin
-  credentials: true,
-}));
-app.use(pinoHttp({
-  logger,
-  serializers: {
-    req: (req) => ({ method: req.method, url: req.url }),
-    res: (res) => ({ statusCode: res.statusCode }),
-  },
-}));
+app.use(
+  cors({
+    origin: "http://localhost:5173", // your Vite dev server's origin
+    credentials: true,
+  }),
+);
+app.use(
+  pinoHttp({
+    logger,
+    serializers: {
+      req: (req) => ({ method: req.method, url: req.url }),
+      res: (res) => ({ statusCode: res.statusCode }),
+    },
+  }),
+);
 app.use(express.json());
 app.use(cookieParser());
 app.use(mongoSanitize());
-app.use('/api/auth', authRoutes);
-app.use('/api/teams', teamRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/teams", teamRoutes);
 
-app.use('/api/teams/:teamId/projects', teamProjectsRouter);
-app.use('/api/projects', projectsRouter);
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
+app.use("/api/teams/:teamId/projects", teamProjectsRouter);
+app.use("/api/projects/:projectId/tasks", projectTasksRouter);
+app.use("/api/projects", projectsRouter);
+app.use("/api/tasks", tasksRouter);
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
 });
 app.use(errorHandler);
-
 
 export default app;
