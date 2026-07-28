@@ -1,5 +1,7 @@
 import mongoose, { Types } from "mongoose";
 import type { HydratedDocument } from "mongoose";
+import fs from "node:fs";
+import path from "node:path";
 import { Task } from "../models/task.model.js";
 import type { TTask } from "../models/task.model.js";
 import type { TTeam } from "../models/team.model.js";
@@ -8,6 +10,7 @@ import { ActivityLog } from "../models/activityLog.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
 import { enqueueNotification } from "../jobs/queues/notification.queue.js";
+import { logger } from "../config/logger.js";
 
 export async function listProjectTasks(projectId: string, status?: string) {
   const filter: Record<string, unknown> = { project: projectId };
@@ -219,4 +222,75 @@ export async function deleteTask(
   assertCanManageTask(task, project, team, requestingUserId);
   // tasks have no soft-delete rule (unlike Projects) — hard delete
   await task.deleteOne();
+}
+
+// any team member can upload — no assertCanManageTask gate, matches
+// createTask's own precedent of not needing special permission beyond
+// being a team member.
+export async function addAttachment(
+  task: HydratedDocument<TTask>,
+  file: Express.Multer.File,
+  uploaderId: string,
+) {
+  task.attachments.push({
+    filename: file.filename,
+    originalName: file.originalname,
+    url: "", // set below, once the pushed subdocument has its auto-generated _id
+    mimetype: file.mimetype,
+    size: file.size,
+    uploadedBy: new Types.ObjectId(uploaderId),
+    uploadedAt: new Date(),
+  });
+
+  // Mongoose assigns the subdocument's _id synchronously on push (before
+  // save) — safe to read it here to build this attachment's own download URL.
+  const attachment = task.attachments[task.attachments.length - 1]!;
+  attachment.url = `/api/tasks/${task._id.toString()}/attachments/${attachment._id.toString()}`;
+
+  await task.save();
+  return task;
+}
+
+export function getAttachment(
+  task: HydratedDocument<TTask>,
+  attachmentId: string,
+) {
+  const attachment = task.attachments.id(attachmentId);
+  if (!attachment) {
+    throw new AppError("Attachment not found", 404);
+  }
+  return attachment;
+}
+
+export async function deleteAttachment(
+  task: HydratedDocument<TTask>,
+  project: HydratedDocument<TProject>,
+  team: HydratedDocument<TTeam>,
+  attachmentId: string,
+  requestingUserId: string,
+) {
+  // reuses the exact same OR rule as updateTask/deleteTask — an attachment
+  // is part of the Task document itself, not a personal remark like a
+  // Comment, so it gets Task's manage rule, not a narrower one.
+  assertCanManageTask(task, project, team, requestingUserId);
+
+  const attachment = getAttachment(task, attachmentId);
+  const filePath = path.join(
+    process.cwd(),
+    "uploads",
+    "tasks",
+    task._id.toString(),
+    attachment.filename,
+  );
+
+  attachment.deleteOne();
+  await task.save();
+
+  fs.unlink(filePath, (err) => {
+    if (err && err.code !== "ENOENT") {
+      logger.warn({ err, filePath }, "Failed to delete attachment file");
+    }
+  });
+
+  return task;
 }

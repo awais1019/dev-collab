@@ -13,6 +13,9 @@ import {
   changeStatusRequest,
   changeAssigneesRequest,
   deleteTaskRequest,
+  uploadAttachmentRequest,
+  deleteAttachmentRequest,
+  downloadAttachmentRequest,
 } from "../services/task.service.js";
 
 export const useTaskStore = defineStore("task", () => {
@@ -119,6 +122,51 @@ export const useTaskStore = defineStore("task", () => {
     }
   }
 
+  async function uploadAttachment(taskId: string, file: File) {
+    error.value = null;
+    try {
+      const updated = await uploadAttachmentRequest(taskId, file);
+      replaceInState(updated);
+      return updated;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to upload attachment";
+      throw err;
+    }
+  }
+
+  async function deleteAttachment(taskId: string, attachmentId: string) {
+    error.value = null;
+    try {
+      const updated = await deleteAttachmentRequest(taskId, attachmentId);
+      replaceInState(updated);
+      return updated;
+    } catch (err: any) {
+      error.value = err.response?.data?.error ?? "Failed to delete attachment";
+      throw err;
+    }
+  }
+
+  async function downloadAttachment(
+    taskId: string,
+    attachmentId: string,
+    filename: string,
+  ) {
+    error.value = null;
+    try {
+      const blob = await downloadAttachmentRequest(taskId, attachmentId);
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(blobUrl);
+    } catch (err: any) {
+      error.value =
+        err.response?.data?.error ?? "Failed to download attachment";
+      throw err;
+    }
+  }
+
   return {
     tasks,
     currentTask,
@@ -132,5 +180,8 @@ export const useTaskStore = defineStore("task", () => {
     changeStatus,
     changeAssignees,
     deleteTask,
+    uploadAttachment,
+    deleteAttachment,
+    downloadAttachment,
   };
 });

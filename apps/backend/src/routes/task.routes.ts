@@ -4,6 +4,8 @@ import { validate } from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { requireProjectTeamRole } from "../middlewares/requireProjectTeamRole.js";
 import { requireTaskAccess } from "../middlewares/requireTaskAccess.js";
+import { handleMulterUpload } from "../middlewares/handleMulterUpload.js";
+import { taskAttachmentUpload } from "../config/multer.js";
 
 import {
   createTaskSchema,
@@ -57,4 +59,24 @@ tasksRouter.delete(
   "/:id",
   requireTaskAccess("admin", "member"),
   taskController.deleteTask,
+);
+
+// attachments — any team member can upload/download; delete is narrowed
+// further inside task.service.ts via assertCanManageTask, same two-layer
+// pattern as PATCH/DELETE /:id above
+tasksRouter.post(
+  "/:id/attachments",
+  requireTaskAccess("admin", "member"),
+  handleMulterUpload(taskAttachmentUpload.single("file")),
+  taskController.uploadAttachment,
+);
+tasksRouter.get(
+  "/:id/attachments/:attachmentId",
+  requireTaskAccess("admin", "member"),
+  taskController.downloadAttachment,
+);
+tasksRouter.delete(
+  "/:id/attachments/:attachmentId",
+  requireTaskAccess("admin", "member"),
+  taskController.deleteAttachment,
 );

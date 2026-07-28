@@ -66,3 +66,43 @@ export async function changeAssigneesRequest(
 export async function deleteTaskRequest(id: string): Promise<void> {
   await api.delete(`/tasks/${id}`);
 }
+
+export async function uploadAttachmentRequest(
+  taskId: string,
+  file: File,
+): Promise<TTaskResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await api.post<{ task: TTaskResponse }>(
+    `/tasks/${taskId}/attachments`,
+    formData,
+  );
+  return res.data.task;
+}
+
+export async function deleteAttachmentRequest(
+  taskId: string,
+  attachmentId: string,
+): Promise<TTaskResponse> {
+  const res = await api.delete<{ task: TTaskResponse }>(
+    `/tasks/${taskId}/attachments/${attachmentId}`,
+  );
+  return res.data.task;
+}
+
+// access tokens live in memory only (never localStorage) — a plain
+// <a href> to this endpoint would carry no Authorization header and 401.
+// Fetch as a blob through the authenticated `api` instance instead; the
+// caller triggers the actual browser download from the returned blob.
+export async function downloadAttachmentRequest(
+  taskId: string,
+  attachmentId: string,
+): Promise<Blob> {
+  const res = await api.get<Blob>(
+    `/tasks/${taskId}/attachments/${attachmentId}`,
+    {
+      responseType: "blob",
+    },
+  );
+  return res.data;
+}
