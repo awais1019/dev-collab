@@ -1,10 +1,12 @@
 import { Comment } from "../models/comment.model.js";
 import type { TComment } from "../models/comment.model.js";
 import type { TTeam } from "../models/team.model.js";
+import type { TTask } from "../models/task.model.js";
 import { ActivityLog } from "../models/activityLog.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
 import type { HydratedDocument } from "mongoose";
+import { enqueueNotification } from "../jobs/queues/notification.queue.js";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -64,6 +66,7 @@ export async function createComment(
   taskId: string,
   authorId: string,
   body: string,
+  task: HydratedDocument<TTask>,
 ) {
   const comment = await Comment.create({
     task: taskId,
@@ -82,6 +85,19 @@ export async function createComment(
     actorName: actor?.name ?? "Unknown User",
     metadata: { task: taskId },
   });
+
+  // notify the task's assignees, excluding the comment's own author
+  const recipients = task.assignees
+    .map((a) => a.toString())
+    .filter((id) => id !== authorId);
+  for (const recipientId of recipients) {
+    await enqueueNotification("new_comment", {
+      recipientId,
+      taskId,
+      commentId: comment._id.toString(),
+      authorId,
+    });
+  }
 
   return comment;
 }

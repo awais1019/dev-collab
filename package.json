@@ -4,6 +4,7 @@
   "scripts": {
     "dev:backend": "pnpm --filter backend dev",
     "dev:frontend": "pnpm --filter frontend dev",
+    "dev:worker": "pnpm --filter backend dev:worker",
     "dev": "pnpm --parallel --filter backend --filter frontend dev",
     "test": "pnpm -r test"
   }

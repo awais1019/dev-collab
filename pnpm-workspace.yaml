@@ -5,4 +5,5 @@ allowBuilds:
   bcrypt: true
   esbuild: true
   mongodb-memory-server: true
+  msgpackr-extract: false
   unrs-resolver: true

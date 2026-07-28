@@ -30,6 +30,7 @@ export async function createComment(
       req.params.taskId! as string,
       req.user!.userId,
       req.body.body,
+      req.task!,
     );
     res.status(201).json({ comment });
   } catch (err) {

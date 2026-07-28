@@ -1,11 +1,24 @@
+import { jest } from "@jest/globals";
 import request from "supertest";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
 import { ActivityLog } from "../src/models/activityLog.model.js";
+import { notificationQueue } from "../src/jobs/queues/notification.queue.js";
 
 beforeAll(async () => {
   await connectTestDB();
 }, 60000);
+
+beforeEach(() => {
+  // comment creation enqueues a notification job for the task's assignees —
+  // mock it so these tests don't depend on a real Redis connection. Enqueue
+  // argument assertions live in tests/notification.test.ts.
+  jest.spyOn(notificationQueue, "add").mockResolvedValue({} as any);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 afterAll(async () => {
   await disconnectTestDB();
