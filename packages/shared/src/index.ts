@@ -8,3 +8,4 @@ export * from "./types/team.types.js";
 export * from "./types/project.types.js";
 export * from "./types/task.types.js";
 export * from "./types/comment.types.js";
+export * from "./types/notification.types.js";

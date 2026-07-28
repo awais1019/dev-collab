@@ -7,6 +7,7 @@ import type { TProject } from "../models/project.model.js";
 import { ActivityLog } from "../models/activityLog.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
+import { enqueueNotification } from "../jobs/queues/notification.queue.js";
 
 export async function listProjectTasks(projectId: string, status?: string) {
   const filter: Record<string, unknown> = { project: projectId };
@@ -160,6 +161,10 @@ export async function updateTaskAssignees(
 ) {
   assertAssigneesAreTeamMembers(assignees, team);
 
+  // snapshot before the transaction mutates task.assignees in place — needed
+  // below to diff old vs. new and only notify genuinely NEW assignees
+  const previousAssignees = task.assignees.map((a) => a.toString());
+
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
@@ -186,6 +191,20 @@ export async function updateTaskAssignees(
     });
   } finally {
     await session.endSession();
+  }
+
+  // enqueued after the transaction commits — BullMQ isn't transactional with
+  // Mongo, so this can't be part of the atomic unit. Only genuinely new
+  // assignees get notified, not people who were already assigned.
+  const newlyAssigned = assignees.filter(
+    (id) => !previousAssignees.includes(id),
+  );
+  for (const recipientId of newlyAssigned) {
+    await enqueueNotification("task_assigned", {
+      recipientId,
+      taskId: task._id.toString(),
+      assignedBy: requestingUserId,
+    });
   }
 
   return task;

@@ -11,6 +11,7 @@ import teamRoutes from "./routes/team.routes.js";
 import { teamProjectsRouter, projectsRouter } from "./routes/project.routes.js";
 import { projectTasksRouter, tasksRouter } from "./routes/task.routes.js";
 import { taskCommentsRouter, commentsRouter } from "./routes/comment.routes.js";
+import { notificationsRouter } from "./routes/notification.routes.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/projects", projectsRouter);
 app.use("/api/tasks/:taskId/comments", taskCommentsRouter);
 app.use("/api/tasks", tasksRouter);
 app.use("/api/comments", commentsRouter);
+app.use("/api/notifications", notificationsRouter);
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
