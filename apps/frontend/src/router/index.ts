@@ -54,6 +54,24 @@ const router = createRouter({
       component: () => import("../views/AnalyticsView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/admin",
+      name: "admin-dashboard",
+      component: () => import("../views/AdminDashboardView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: "/admin/users",
+      name: "admin-users",
+      component: () => import("../views/AdminUsersView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: "/admin/teams",
+      name: "admin-teams",
+      component: () => import("../views/AdminTeamsView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
   ],
 });
 
@@ -65,6 +83,14 @@ router.beforeEach(async (to) => {
       path: "/login",
       query: { redirect: to.fullPath },
     };
+  }
+  // platform-admin route protection — a completely separate concept from
+  // team-scoped permissions (which are enforced per-view, not by the
+  // router). Checked after the requiresAuth block above so an
+  // unauthenticated visitor is sent to /login first, not silently bounced
+  // to /dashboard with no explanation.
+  if (to.meta.requiresAdmin && authStore.user?.role !== "admin") {
+    return { path: "/dashboard" };
   }
   const guestOnlyRoutes = ["login", "register"];
   if (
