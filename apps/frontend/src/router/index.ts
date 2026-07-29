@@ -48,6 +48,12 @@ const router = createRouter({
       component: () => import("../views/ProjectDetailView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/teams/:teamId/analytics",
+      name: "team-analytics",
+      component: () => import("../views/AnalyticsView.vue"),
+      meta: { requiresAuth: true },
+    },
   ],
 });
 

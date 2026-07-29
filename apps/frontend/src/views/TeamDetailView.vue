@@ -59,9 +59,15 @@ async function handleDeleteTeam() {
 
       <router-link
         :to="`/teams/${teamId}/projects`"
-        class="inline-block mb-6 text-blue-600 text-sm"
+        class="inline-block mb-6 mr-4 text-blue-600 text-sm"
       >
         View Projects →
+      </router-link>
+      <router-link
+        :to="`/teams/${teamId}/analytics`"
+        class="inline-block mb-6 text-blue-600 text-sm"
+      >
+        View Analytics →
       </router-link>
 
       <TeamMemberList :team="teamStore.currentTeam" />
