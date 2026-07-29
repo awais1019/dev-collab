@@ -13,6 +13,7 @@ import { teamProjectsRouter, projectsRouter } from "./routes/project.routes.js";
 import { projectTasksRouter, tasksRouter } from "./routes/task.routes.js";
 import { taskCommentsRouter, commentsRouter } from "./routes/comment.routes.js";
 import { notificationsRouter } from "./routes/notification.routes.js";
+import { teamAnalyticsRouter } from "./routes/analytics.routes.js";
 
 const app = express();
 
@@ -54,6 +55,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/teams", teamRoutes);
 
 app.use("/api/teams/:teamId/projects", teamProjectsRouter);
+app.use("/api/teams/:teamId/analytics", teamAnalyticsRouter);
 app.use("/api/projects/:projectId/tasks", projectTasksRouter);
 app.use("/api/projects", projectsRouter);
 app.use("/api/tasks/:taskId/comments", taskCommentsRouter);
