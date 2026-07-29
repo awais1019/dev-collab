@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as taskController from "../controllers/task.controller.js";
+import * as activityController from "../controllers/activity.controller.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { requireProjectTeamRole } from "../middlewares/requireProjectTeamRole.js";
@@ -59,6 +60,13 @@ tasksRouter.delete(
   "/:id",
   requireTaskAccess("admin", "member"),
   taskController.deleteTask,
+);
+
+// activity — read-only, same permission as viewing the task itself
+tasksRouter.get(
+  "/:id/activity",
+  requireTaskAccess("admin", "member"),
+  activityController.listTaskActivity,
 );
 
 // attachments — any team member can upload/download; delete is narrowed

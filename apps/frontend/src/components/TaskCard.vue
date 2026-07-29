@@ -9,6 +9,7 @@ import CommentList from "./CommentList.vue";
 import CommentForm from "./CommentForm.vue";
 import AttachmentList from "./AttachmentList.vue";
 import AttachmentUploadForm from "./AttachmentUploadForm.vue";
+import ActivityFeed from "./ActivityFeed.vue";
 
 const props = defineProps<{
   task: TTaskResponse;
@@ -131,6 +132,11 @@ async function handleStatusChange(event: Event) {
         <h5 class="text-xs font-semibold text-gray-600 mb-1">Comments</h5>
         <CommentList :task-id="task._id" />
         <CommentForm :task-id="task._id" />
+      </div>
+
+      <div>
+        <h5 class="text-xs font-semibold text-gray-600 mb-1">Activity</h5>
+        <ActivityFeed :task-id="task._id" />
       </div>
     </div>
   </div>
