@@ -2,8 +2,6 @@
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.store.js";
-import { useTeamStore } from "../stores/team.store.js";
-import TeamSwitcher from "./TeamSwitcher.vue";
 import Logo from "./Logo.vue";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
 import {
@@ -14,8 +12,7 @@ import {
 } from "./ui/dropdown-menu";
 import {
   LayoutDashboardIcon,
-  FolderKanbanIcon,
-  BarChart3Icon,
+  UsersIcon,
   ShieldIcon,
   LogOutIcon,
 } from "@lucide/vue";
@@ -26,18 +23,6 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const authStore = useAuthStore();
-const teamStore = useTeamStore();
-
-// team-scoped links have nowhere to point without a selected team — shown
-// muted/disabled rather than hidden, so a new user can see they exist.
-const projectsHref = computed(() =>
-  teamStore.currentTeam ? `/teams/${teamStore.currentTeam._id}/projects` : null,
-);
-const analyticsHref = computed(() =>
-  teamStore.currentTeam
-    ? `/teams/${teamStore.currentTeam._id}/analytics`
-    : null,
-);
 
 // avatarUrl is a path relative to the backend's origin, not the frontend's
 // — same VITE_API_URL-minus-/api trick as DashboardView.vue's avatar upload.
@@ -57,18 +42,12 @@ async function handleLogout() {
 
 const linkClass =
   "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-foreground hover:bg-accent";
-const disabledLinkClass =
-  "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground opacity-50 cursor-not-allowed";
 </script>
 
 <template>
   <nav class="flex h-full flex-col">
     <div class="px-4 py-4">
       <Logo size="sm" />
-    </div>
-
-    <div class="px-3 pb-3">
-      <TeamSwitcher @navigate="emit('navigate')" />
     </div>
 
     <div class="flex-1 space-y-1 px-2">
@@ -83,34 +62,14 @@ const disabledLinkClass =
       </router-link>
 
       <router-link
-        v-if="projectsHref"
-        :to="projectsHref"
+        to="/teams"
         :class="linkClass"
         active-class="bg-accent text-primary font-medium"
         @click="emit('navigate')"
       >
-        <FolderKanbanIcon class="size-4" />
-        Projects
+        <UsersIcon class="size-4" />
+        Teams
       </router-link>
-      <span v-else :class="disabledLinkClass" title="Select a team first">
-        <FolderKanbanIcon class="size-4" />
-        Projects
-      </span>
-
-      <router-link
-        v-if="analyticsHref"
-        :to="analyticsHref"
-        :class="linkClass"
-        active-class="bg-accent text-primary font-medium"
-        @click="emit('navigate')"
-      >
-        <BarChart3Icon class="size-4" />
-        Analytics
-      </router-link>
-      <span v-else :class="disabledLinkClass" title="Select a team first">
-        <BarChart3Icon class="size-4" />
-        Analytics
-      </span>
 
       <!-- most users never see this — only rendered for platform admins -->
       <router-link

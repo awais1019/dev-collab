@@ -31,27 +31,21 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: "/teams/:id",
-      name: "team-detail",
-      component: () => import("../views/TeamDetailView.vue"),
-      meta: { requiresAuth: true },
-    },
-    {
       path: "/teams/:teamId/projects",
       name: "team-projects",
       component: () => import("../views/ProjectListView.vue"),
       meta: { requiresAuth: true },
     },
     {
-      path: "/projects/:id",
-      name: "project-detail",
-      component: () => import("../views/ProjectDetailView.vue"),
+      path: "/teams/:teamId/members",
+      name: "team-members",
+      component: () => import("../views/TeamMembersView.vue"),
       meta: { requiresAuth: true },
     },
     {
-      path: "/teams/:teamId/analytics",
-      name: "team-analytics",
-      component: () => import("../views/AnalyticsView.vue"),
+      path: "/projects/:id",
+      name: "project-detail",
+      component: () => import("../views/ProjectDetailView.vue"),
       meta: { requiresAuth: true },
     },
     {

@@ -158,7 +158,7 @@ describe("Tasks", () => {
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member4@example.com" });
+      .send({ userId: memberUserId });
 
     const project = await createProject(ownerToken, team._id, "Project D");
     const createRes = await request(app)
@@ -226,13 +226,15 @@ describe("Tasks", () => {
 
   it("blocks a plain team member (not admin, not assignee, not project owner) from editing/deleting a task", async () => {
     const { token: ownerToken } = await registerUser("owner8@example.com");
-    const { token: memberToken } = await registerUser("member8@example.com");
+    const { userId: member8Id, token: memberToken } = await registerUser(
+      "member8@example.com",
+    );
     const team = await createTeam(ownerToken, "Team 8");
 
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member8@example.com" });
+      .send({ userId: member8Id });
 
     const project = await createProject(ownerToken, team._id, "Project H");
     const createRes = await request(app)
@@ -263,7 +265,7 @@ describe("Tasks", () => {
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member9@example.com" });
+      .send({ userId: memberUserId });
 
     const project = await createProject(ownerToken, team._id, "Project I");
     const createRes = await request(app)

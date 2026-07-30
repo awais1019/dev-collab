@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { toast } from "vue-sonner";
 import type {
   TTeamResponse,
+  TTeamListItemResponse,
   CreateTeamInput,
   UpdateTeamInput,
 } from "@dev-collab/shared";
@@ -14,14 +15,28 @@ import {
   deleteTeamRequest,
   addMemberRequest,
   removeMemberRequest,
+  updateMemberRoleRequest,
 } from "../services/team.service.js";
 import { useAuthStore } from "./auth.store.js";
 
 export const useTeamStore = defineStore("team", () => {
-  const teams = ref<TTeamResponse[]>([]);
+  const teams = ref<TTeamListItemResponse[]>([]);
+  const total = ref(0);
+  const page = ref(1);
+  const pageSize = ref(20);
   const currentTeam = ref<TTeamResponse | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
+  // remembers the last search/pageSize/sort used, so create/update/delete
+  // can refetch the current page+filter+sort instead of hand-mutating the
+  // array — optimistic array surgery doesn't compose safely with a
+  // server-side total/page (an insert might not even belong on the current
+  // page, and a stale total is worse than one extra request for this small
+  // list).
+  let lastSearch: string | undefined;
+  let lastSortBy: "name" | "createdAt" | "projectCount" | "memberCount" =
+    "createdAt";
+  let lastSortOrder: "asc" | "desc" = "desc";
 
   const currentUserRoleInCurrentTeam = computed(() => {
     const authStore = useAuthStore();
@@ -35,11 +50,31 @@ export const useTeamStore = defineStore("team", () => {
     return membership?.role ?? null;
   });
 
-  async function fetchTeams() {
+  async function fetchTeams(opts?: {
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    sortBy?: "name" | "createdAt" | "projectCount" | "memberCount";
+    sortOrder?: "asc" | "desc";
+  }) {
     loading.value = true;
     error.value = null;
+    lastSearch = opts?.search;
+    if (opts?.sortBy) lastSortBy = opts.sortBy;
+    if (opts?.sortOrder) lastSortOrder = opts.sortOrder;
+    if (opts?.pageSize) pageSize.value = opts.pageSize;
     try {
-      teams.value = await fetchTeamsRequest();
+      const res = await fetchTeamsRequest({
+        search: opts?.search,
+        page: opts?.page ?? 1,
+        pageSize: pageSize.value,
+        sortBy: lastSortBy,
+        sortOrder: lastSortOrder,
+      });
+      teams.value = res.teams;
+      total.value = res.total;
+      page.value = res.page;
+      pageSize.value = res.pageSize;
     } catch (err: any) {
       const message = err.response?.data?.error ?? "Failed to load teams";
       error.value = message;
@@ -47,6 +82,17 @@ export const useTeamStore = defineStore("team", () => {
     } finally {
       loading.value = false;
     }
+  }
+
+  // re-fetches the current page+search+sort — see the note above
+  // `lastSearch`.
+  function refetchCurrentPage() {
+    return fetchTeams({
+      search: lastSearch,
+      page: page.value,
+      sortBy: lastSortBy,
+      sortOrder: lastSortOrder,
+    });
   }
 
   async function fetchTeamById(id: string) {
@@ -67,7 +113,7 @@ export const useTeamStore = defineStore("team", () => {
     error.value = null;
     try {
       const team = await createTeamRequest(input);
-      teams.value.push(team);
+      await refetchCurrentPage();
       toast.success("Team created");
       return team;
     } catch (err: any) {
@@ -82,8 +128,7 @@ export const useTeamStore = defineStore("team", () => {
     error.value = null;
     try {
       const updated = await updateTeamRequest(id, input);
-      const index = teams.value.findIndex((t) => t._id === id);
-      if (index !== -1) teams.value[index] = updated;
+      await refetchCurrentPage();
       if (currentTeam.value?._id === id) currentTeam.value = updated;
       toast.success("Team updated");
       return updated;
@@ -99,7 +144,7 @@ export const useTeamStore = defineStore("team", () => {
     error.value = null;
     try {
       await deleteTeamRequest(id);
-      teams.value = teams.value.filter((t) => t._id !== id);
+      await refetchCurrentPage();
       if (currentTeam.value?._id === id) currentTeam.value = null;
       toast.success("Team deleted");
     } catch (err: any) {
@@ -110,10 +155,14 @@ export const useTeamStore = defineStore("team", () => {
     }
   }
 
-  async function addMember(teamId: string, email: string) {
+  async function addMember(
+    teamId: string,
+    userId: string,
+    role: "admin" | "member" = "member",
+  ) {
     error.value = null;
     try {
-      const updated = await addMemberRequest(teamId, { email });
+      const updated = await addMemberRequest(teamId, { userId, role });
       if (currentTeam.value?._id === teamId) currentTeam.value = updated;
       toast.success("Member added");
       return updated;
@@ -140,8 +189,35 @@ export const useTeamStore = defineStore("team", () => {
     }
   }
 
+  async function updateMemberRole(
+    teamId: string,
+    userId: string,
+    role: "admin" | "member",
+  ) {
+    error.value = null;
+    try {
+      const updated = await updateMemberRoleRequest(teamId, userId, { role });
+      if (currentTeam.value?._id === teamId) currentTeam.value = updated;
+      toast.success(
+        role === "admin"
+          ? "Member promoted to admin"
+          : "Member demoted to member",
+      );
+      return updated;
+    } catch (err: any) {
+      const message =
+        err.response?.data?.error ?? "Failed to change member role";
+      error.value = message;
+      toast.error(message);
+      throw err;
+    }
+  }
+
   return {
     teams,
+    total,
+    page,
+    pageSize,
     currentTeam,
     loading,
     error,
@@ -153,5 +229,6 @@ export const useTeamStore = defineStore("team", () => {
     deleteTeam,
     addMember,
     removeMember,
+    updateMemberRole,
   };
 });

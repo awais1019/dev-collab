@@ -1,14 +1,23 @@
-import { api } from './api.js';
+import { api } from "./api.js";
 import type {
   CreateTeamInput,
   UpdateTeamInput,
   AddMemberInput,
+  UpdateMemberRoleInput,
   TTeamResponse,
-} from '@dev-collab/shared';
+  TTeamListResponse,
+  TEligibleUserResponse,
+} from "@dev-collab/shared";
 
-export async function fetchTeamsRequest(): Promise<TTeamResponse[]> {
-  const res = await api.get<{ teams: TTeamResponse[] }>('/teams');
-  return res.data.teams;
+export async function fetchTeamsRequest(params?: {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: "name" | "createdAt" | "projectCount" | "memberCount";
+  sortOrder?: "asc" | "desc";
+}): Promise<TTeamListResponse> {
+  const res = await api.get<TTeamListResponse>("/teams", { params });
+  return res.data;
 }
 
 export async function fetchTeamByIdRequest(id: string): Promise<TTeamResponse> {
@@ -16,14 +25,16 @@ export async function fetchTeamByIdRequest(id: string): Promise<TTeamResponse> {
   return res.data.team;
 }
 
-export async function createTeamRequest(input: CreateTeamInput): Promise<TTeamResponse> {
-  const res = await api.post<{ team: TTeamResponse }>('/teams', input);
+export async function createTeamRequest(
+  input: CreateTeamInput,
+): Promise<TTeamResponse> {
+  const res = await api.post<{ team: TTeamResponse }>("/teams", input);
   return res.data.team;
 }
 
 export async function updateTeamRequest(
   id: string,
-  input: UpdateTeamInput
+  input: UpdateTeamInput,
 ): Promise<TTeamResponse> {
   const res = await api.patch<{ team: TTeamResponse }>(`/teams/${id}`, input);
   return res.data.team;
@@ -35,13 +46,44 @@ export async function deleteTeamRequest(id: string): Promise<void> {
 
 export async function addMemberRequest(
   teamId: string,
-  input: AddMemberInput
+  input: AddMemberInput,
 ): Promise<TTeamResponse> {
-  const res = await api.post<{ team: TTeamResponse }>(`/teams/${teamId}/members`, input);
+  const res = await api.post<{ team: TTeamResponse }>(
+    `/teams/${teamId}/members`,
+    input,
+  );
   return res.data.team;
 }
 
-export async function removeMemberRequest(teamId: string, userId: string): Promise<TTeamResponse> {
-  const res = await api.delete<{ team: TTeamResponse }>(`/teams/${teamId}/members/${userId}`);
+export async function removeMemberRequest(
+  teamId: string,
+  userId: string,
+): Promise<TTeamResponse> {
+  const res = await api.delete<{ team: TTeamResponse }>(
+    `/teams/${teamId}/members/${userId}`,
+  );
+  return res.data.team;
+}
+
+export async function fetchEligibleMembersRequest(
+  teamId: string,
+  search?: string,
+): Promise<TEligibleUserResponse[]> {
+  const res = await api.get<{ users: TEligibleUserResponse[] }>(
+    `/teams/${teamId}/eligible-members`,
+    { params: { search } },
+  );
+  return res.data.users;
+}
+
+export async function updateMemberRoleRequest(
+  teamId: string,
+  userId: string,
+  input: UpdateMemberRoleInput,
+): Promise<TTeamResponse> {
+  const res = await api.patch<{ team: TTeamResponse }>(
+    `/teams/${teamId}/members/${userId}/role`,
+    input,
+  );
   return res.data.team;
 }

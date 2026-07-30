@@ -1,9 +1,8 @@
-import { Schema, model, Types } from 'mongoose';
-
+import { Schema, model, Types } from "mongoose";
 
 export type TTeamMember = {
   user: Types.ObjectId;
-  role: 'admin' | 'member';
+  role: "admin" | "member";
 };
 
 export type TTeam = {
@@ -18,15 +17,19 @@ export type TTeam = {
 const teamSchema = new Schema<TTeam>(
   {
     name: { type: String, required: true, minlength: 2, maxlength: 100 },
-    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    owner: { type: Schema.Types.ObjectId, ref: "User", required: true },
     members: [
       {
-        user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-        role: { type: String, enum: ['admin', 'member'], default: 'member' },
+        user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        role: { type: String, enum: ["admin", "member"], default: "member" },
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-export const Team = model<TTeam>('Team', teamSchema);
+// hit on every team-list request ({"members.user": userId} in
+// team.service.ts's listMyTeams) — unindexed until now.
+teamSchema.index({ "members.user": 1 });
+
+export const Team = model<TTeam>("Team", teamSchema);

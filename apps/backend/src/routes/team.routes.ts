@@ -8,6 +8,8 @@ import {
   updateTeamSchema,
   addMemberSchema,
   updateMemberRoleSchema,
+  listTeamsQuerySchema,
+  eligibleMembersQuerySchema,
 } from "@dev-collab/shared";
 import { requireTeamRole } from "../middlewares/requireTeamRole.middleware.js";
 
@@ -15,7 +17,11 @@ const router = Router();
 
 router.use(authMiddleware); // every team route requires a logged-in user
 
-router.get("/", teamController.listMyTeams);
+router.get(
+  "/",
+  validate(listTeamsQuerySchema, "query"),
+  teamController.listMyTeams,
+);
 router.post("/", validate(createTeamSchema), teamController.createTeam);
 
 router.get("/:id", requireTeamRole("admin", "member"), teamController.getTeam);
@@ -26,6 +32,12 @@ router.patch(
   teamController.updateTeam,
 );
 
+router.get(
+  "/:id/eligible-members",
+  requireTeamRole("admin"),
+  validate(eligibleMembersQuerySchema, "query"),
+  teamController.listEligibleMembers,
+);
 router.post(
   "/:id/members",
   requireTeamRole("admin"),

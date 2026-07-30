@@ -6,9 +6,9 @@ import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import ProjectCard from "../components/ProjectCard.vue";
 import ProjectFormModal from "../components/ProjectFormModal.vue";
-import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
+import CardGridSkeleton from "../components/skeletons/CardGridSkeleton.vue";
 
 const route = useRoute();
 const teamStore = useTeamStore();
@@ -58,7 +58,7 @@ async function handleToggleArchived() {
 </script>
 
 <template>
-  <div class="p-4 sm:p-6 max-w-3xl mx-auto">
+  <div class="p-4 sm:p-6 max-w-8xl mx-auto">
     <PageHeader title="Projects">
       <label class="flex items-center gap-2 text-sm text-gray-600">
         <input
@@ -77,12 +77,12 @@ async function handleToggleArchived() {
     >
       No team selected.
     </p>
-    <div
+    <CardGridSkeleton
       v-else-if="teamStore.loading || projectStore.loading"
-      class="grid gap-3"
-    >
-      <Skeleton v-for="i in 3" :key="i" class="h-20 w-full rounded-lg" />
-    </div>
+      :count="3"
+      :cols="1"
+      height="h-20"
+    />
     <p v-else-if="projectStore.projects.length === 0" class="text-gray-500">
       No projects yet. Create one to get started.
     </p>

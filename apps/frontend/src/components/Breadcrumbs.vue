@@ -18,24 +18,31 @@ const projectStore = useProjectStore();
 
 type Crumb = { label: string; to?: string };
 
-// max depth is Team > Project — there's no standalone task route (tasks
-// render inline on ProjectDetailView), so this never needs a third level.
+// max depth is 3 (Teams > Team > Members) — there's no standalone task
+// route (tasks render inline on ProjectDetailView), so nothing goes deeper
+// than that. There's no team-detail route anymore either (removed — member
+// management and delete moved into the Teams list itself), so a Team crumb
+// never links back to a "team home" page; it either isn't a link at all
+// (already on that team's Projects) or links to the team's Projects list
+// (the closest thing to a team home page that still exists).
 // Renders nothing on non-nested routes (Dashboard, Admin, the flat Teams
 // list, auth pages).
 const crumbs = computed<Crumb[]>(() => {
   const name = route.name as string;
 
-  if (name === "team-detail") {
+  if (name === "team-projects") {
     return teamStore.currentTeam ? [{ label: teamStore.currentTeam.name }] : [];
   }
 
-  if (name === "team-projects" || name === "team-analytics") {
+  if (name === "team-members") {
     return teamStore.currentTeam
       ? [
+          { label: "Teams", to: "/teams" },
           {
             label: teamStore.currentTeam.name,
-            to: `/teams/${teamStore.currentTeam._id}`,
+            to: `/teams/${teamStore.currentTeam._id}/projects`,
           },
+          { label: "Members" },
         ]
       : [];
   }
@@ -47,7 +54,7 @@ const crumbs = computed<Crumb[]>(() => {
     if (teamStore.currentTeam) {
       list.push({
         label: teamStore.currentTeam.name,
-        to: `/teams/${project.team}`,
+        to: `/teams/${project.team}/projects`,
       });
     }
     list.push({ label: project.title });

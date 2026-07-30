@@ -134,13 +134,15 @@ describe("Comments", () => {
 
   it("blocks delete for a team member who is neither the author nor an admin", async () => {
     const { token: ownerToken } = await registerUser("owner4@example.com");
-    const { token: memberToken } = await registerUser("member4@example.com");
+    const { userId: member4Id, token: memberToken } = await registerUser(
+      "member4@example.com",
+    );
     const team = await createTeam(ownerToken, "Team 4");
 
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member4@example.com" });
+      .send({ userId: member4Id });
 
     const project = await createProject(ownerToken, team._id, "Project D");
     const task = await createTask(ownerToken, project._id, "Task D");
@@ -159,13 +161,15 @@ describe("Comments", () => {
 
   it("lets a team admin (not the author) delete another member's comment — proves the OR rule", async () => {
     const { token: ownerToken } = await registerUser("owner5@example.com");
-    const { token: memberToken } = await registerUser("member5@example.com");
+    const { userId: member5Id, token: memberToken } = await registerUser(
+      "member5@example.com",
+    );
     const team = await createTeam(ownerToken, "Team 5");
 
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member5@example.com" });
+      .send({ userId: member5Id });
 
     const project = await createProject(ownerToken, team._id, "Project E");
     const task = await createTask(ownerToken, project._id, "Task E");

@@ -68,7 +68,7 @@ describe("Task activity feed", () => {
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member1@example.com" });
+      .send({ userId: memberUserId });
 
     const project = await createProject(ownerToken, team._id, "Project A");
     const task = await createTask(ownerToken, project._id, "Task A");
