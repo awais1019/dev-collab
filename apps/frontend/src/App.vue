@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useRoute } from "vue-router";
-import AppLayout from "./components/AppLayout.vue";
+import AppShell from "./components/AppShell.vue";
+import { Toaster } from "@/components/ui/sonner";
 
 const route = useRoute();
 </script>
 
 <template>
-  <AppLayout v-if="route.meta.requiresAuth">
+  <AppShell v-if="route.meta.requiresAuth">
     <RouterView />
-  </AppLayout>
+  </AppShell>
   <RouterView v-else />
+  <Toaster />
 </template>

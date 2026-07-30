@@ -3,6 +3,10 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { createUserSchema } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { EyeIcon, EyeOffIcon, Loader2Icon } from "@lucide/vue";
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -10,6 +14,10 @@ const authStore = useAuthStore();
 const name = ref("");
 const email = ref("");
 const password = ref("");
+const showPassword = ref(false);
+// inline vs. toast, same rule as LoginView.vue: client-side Zod validation
+// (safeParse failures below) stays inline next to the fields; server errors
+// (authStore.error, toasted by the store) become a toast.
 const validationError = ref<string | null>(null);
 
 async function handleSubmit() {
@@ -42,52 +50,47 @@ async function handleSubmit() {
 
     <form @submit.prevent="handleSubmit" class="space-y-4">
       <div>
-        <label class="block text-sm mb-1">Name</label>
-        <input
-          v-model="name"
-          type="text"
-          class="w-full border rounded px-3 py-2"
-          :disabled="authStore.isLoading"
-        />
+        <Label class="mb-1">Name</Label>
+        <Input v-model="name" type="text" :disabled="authStore.isLoading" />
       </div>
 
       <div>
-        <label class="block text-sm mb-1">Email</label>
-        <input
-          v-model="email"
-          type="email"
-          class="w-full border rounded px-3 py-2"
-          :disabled="authStore.isLoading"
-        />
+        <Label class="mb-1">Email</Label>
+        <Input v-model="email" type="email" :disabled="authStore.isLoading" />
       </div>
 
       <div>
-        <label class="block text-sm mb-1">Password</label>
-        <input
-          v-model="password"
-          type="password"
-          class="w-full border rounded px-3 py-2"
-          :disabled="authStore.isLoading"
-        />
+        <Label class="mb-1">Password</Label>
+        <div class="relative">
+          <Input
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            class="pr-10"
+            :disabled="authStore.isLoading"
+          />
+          <button
+            type="button"
+            class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            @click="showPassword = !showPassword"
+          >
+            <EyeOffIcon v-if="showPassword" class="size-4" />
+            <EyeIcon v-else class="size-4" />
+          </button>
+        </div>
       </div>
 
-      <p v-if="validationError" class="text-red-500 text-sm">
+      <p v-if="validationError" class="text-destructive text-sm">
         {{ validationError }}
       </p>
-      <p v-if="authStore.error" class="text-red-500 text-sm">
-        {{ authStore.error }}
-      </p>
 
-      <button
-        type="submit"
-        class="w-full bg-blue-600 text-white rounded py-2 disabled:opacity-50"
-        :disabled="authStore.isLoading"
-      >
+      <Button type="submit" class="w-full" :disabled="authStore.isLoading">
+        <Loader2Icon v-if="authStore.isLoading" class="size-4 animate-spin" />
         {{ authStore.isLoading ? "Creating account..." : "Create Account" }}
-      </button>
+      </Button>
       <p class="text-sm text-center mt-4">
         Already have an account?
-        <router-link to="/login" class="text-blue-600">Log in</router-link>
+        <router-link to="/login" class="text-primary">Log in</router-link>
       </p>
     </form>
   </div>
