@@ -33,11 +33,11 @@ async function createTeam(token: string, name: string) {
   return res.body.team;
 }
 
-async function addMember(ownerToken: string, teamId: string, email: string) {
+async function addMember(ownerToken: string, teamId: string, userId: string) {
   await request(app)
     .post(`/api/teams/${teamId}/members`)
     .set("Authorization", `Bearer ${ownerToken}`)
-    .send({ email });
+    .send({ userId });
 }
 
 async function createProject(token: string, teamId: string, title: string) {
@@ -70,8 +70,8 @@ describe("Notifications — enqueue triggers", () => {
     const { userId: memberAId } = await registerUser("membera1@example.com");
     const { userId: memberBId } = await registerUser("memberb1@example.com");
     const team = await createTeam(ownerToken, "Team 1");
-    await addMember(ownerToken, team._id, "membera1@example.com");
-    await addMember(ownerToken, team._id, "memberb1@example.com");
+    await addMember(ownerToken, team._id, memberAId);
+    await addMember(ownerToken, team._id, memberBId);
     const project = await createProject(ownerToken, team._id, "Project A");
     const task = await createTask(ownerToken, project._id, "Task A");
 
@@ -114,8 +114,8 @@ describe("Notifications — enqueue triggers", () => {
     );
     const { userId: memberBId } = await registerUser("memberb2@example.com");
     const team = await createTeam(ownerToken, "Team 2");
-    await addMember(ownerToken, team._id, "membera2@example.com");
-    await addMember(ownerToken, team._id, "memberb2@example.com");
+    await addMember(ownerToken, team._id, memberAId);
+    await addMember(ownerToken, team._id, memberBId);
     const project = await createProject(ownerToken, team._id, "Project B");
     const task = await createTask(ownerToken, project._id, "Task B");
 

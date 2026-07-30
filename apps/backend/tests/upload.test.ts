@@ -44,11 +44,11 @@ async function createTeam(token: string, name: string) {
   return res.body.team;
 }
 
-async function addMember(ownerToken: string, teamId: string, email: string) {
+async function addMember(ownerToken: string, teamId: string, userId: string) {
   await request(app)
     .post(`/api/teams/${teamId}/members`)
     .set("Authorization", `Bearer ${ownerToken}`)
-    .send({ email });
+    .send({ userId });
 }
 
 async function createProject(token: string, teamId: string, title: string) {
@@ -260,7 +260,7 @@ describe("Task attachments", () => {
       "member5@example.com",
     );
     const team = await createTeam(ownerToken, "Team 5");
-    await addMember(ownerToken, team._id, "member5@example.com");
+    await addMember(ownerToken, team._id, memberId);
     const project = await createProject(ownerToken, team._id, "Project E");
     const task = await createTask(ownerToken, project._id, "Task E");
 

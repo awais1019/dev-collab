@@ -102,13 +102,15 @@ describe("Projects", () => {
 
   it("blocks a non-owner, non-admin team member from editing someone else's project", async () => {
     const { token: ownerToken } = await registerUser("owner5@example.com");
-    const { token: memberToken } = await registerUser("member5@example.com");
+    const { userId: member5Id, token: memberToken } = await registerUser(
+      "member5@example.com",
+    );
     const team = await createTeam(ownerToken, "Team 5");
 
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "member5@example.com" });
+      .send({ userId: member5Id });
 
     const createRes = await request(app)
       .post(`/api/teams/${team._id}/projects`)
@@ -139,7 +141,7 @@ describe("Projects", () => {
     await request(app)
       .post(`/api/teams/${team._id}/members`)
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ email: "admin6@example.com" });
+      .send({ userId: adminId });
 
     // promote admin6 to a GENUINE team admin (not owner, not project owner) —
     // isolates the admin-override branch of assertCanManageProject for the

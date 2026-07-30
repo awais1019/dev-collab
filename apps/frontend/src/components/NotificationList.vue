@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useNotificationStore } from "../stores/notification.store.js";
 import NotificationItem from "./NotificationItem.vue";
-import { Skeleton } from "./ui/skeleton";
+import FeedSkeleton from "./skeletons/FeedSkeleton.vue";
 
 const emit = defineEmits<{
   close: [];
@@ -29,8 +29,8 @@ function handleMarkAllRead() {
       </button>
     </div>
 
-    <div v-if="notificationStore.loading" class="px-3 py-4 space-y-2">
-      <Skeleton v-for="i in 3" :key="i" class="h-10 w-full" />
+    <div v-if="notificationStore.loading" class="px-3 py-4">
+      <FeedSkeleton :count="3" :avatar="false" />
     </div>
     <p
       v-else-if="notificationStore.notifications.length === 0"

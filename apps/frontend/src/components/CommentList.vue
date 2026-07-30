@@ -5,7 +5,7 @@ import { useTeamStore } from "../stores/team.store.js";
 import { useCommentStore } from "../stores/comment.store.js";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import { Avatar, AvatarFallback } from "./ui/avatar";
-import { Skeleton } from "./ui/skeleton";
+import FeedSkeleton from "./skeletons/FeedSkeleton.vue";
 
 const props = defineProps<{
   taskId: string;
@@ -95,12 +95,7 @@ function relativeTime(iso: string): string {
 
 <template>
   <div class="space-y-2">
-    <div v-if="loading && comments.length === 0" class="space-y-2">
-      <div v-for="i in 2" :key="i" class="flex items-center gap-1.5">
-        <Skeleton class="size-4 rounded-full shrink-0" />
-        <Skeleton class="h-3 w-full max-w-[16rem]" />
-      </div>
-    </div>
+    <FeedSkeleton v-if="loading && comments.length === 0" :count="2" />
     <p v-else-if="comments.length === 0" class="text-xs text-gray-500">
       No comments yet.
     </p>

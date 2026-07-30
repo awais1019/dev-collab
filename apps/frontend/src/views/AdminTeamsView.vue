@@ -11,9 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
+import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
 
 // read-only oversight — no action column, no mutating team endpoint is
 // ever called from here. Team management stays owner-only (Day 5 rules).
@@ -59,12 +59,14 @@ onMounted(loadTeams);
 </script>
 
 <template>
-  <div class="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
+  <div class="p-4 sm:p-6 max-w-8xl mx-auto space-y-4">
     <PageHeader title="Teams" />
 
-    <div v-if="loading && teams.length === 0" class="space-y-2">
-      <Skeleton v-for="i in 5" :key="i" class="h-10 w-full" />
-    </div>
+    <TableSkeleton
+      v-if="loading && teams.length === 0"
+      :columns="4"
+      :rows="5"
+    />
     <p v-else-if="teams.length === 0" class="text-gray-500">No teams.</p>
 
     <div v-else class="overflow-x-auto">

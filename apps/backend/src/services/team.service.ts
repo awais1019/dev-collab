@@ -8,11 +8,123 @@ import { Task } from "../models/task.model.js";
 import { ActivityLog } from "../models/activityLog.model.js";
 import mongoose from "mongoose";
 import { Comment } from "../models/comment.model.js";
+import type { ListTeamsQuery } from "@dev-collab/shared";
+import { escapeRegExp } from "../utils/escapeRegExp.js";
 
-export async function listMyTeams(userId: string) {
-  return Team.find({ "members.user": userId }).select(
-    "name owner members createdAt",
+export async function listMyTeams(userId: string, query: ListTeamsQuery) {
+  const { search, page, pageSize, sortBy, sortOrder } = query;
+
+  // Single aggregation pipeline, replacing the old find()+separate-
+  // Project.aggregate()+JS-merge implementation. That older approach could
+  // only compute projectCount for the *current page's* rows (post-
+  // pagination), which made it impossible to sort-then-paginate by a
+  // computed/cross-collection field like projectCount or memberCount — the
+  // count has to exist before $skip/$limit run. $lookup (not $group) is
+  // used deliberately: unlike analytics.service.ts's projectBreakdown
+  // (where a child-side $group alone would silently omit zero-count
+  // parents), $lookup always returns an array — empty if no matches — so
+  // $size correctly yields 0 with no omission risk.
+  const skip = (page - 1) * pageSize;
+  const sortDirection = sortOrder === "asc" ? 1 : -1;
+  const sortField =
+    sortBy === "projectCount" || sortBy === "memberCount" || sortBy === "name"
+      ? sortBy
+      : "createdAt";
+
+  const pipeline: mongoose.PipelineStage[] = [
+    { $match: { "members.user": new mongoose.Types.ObjectId(userId) } },
+    {
+      $lookup: {
+        from: "users",
+        localField: "owner",
+        foreignField: "_id",
+        as: "ownerDoc",
+      },
+    },
+    { $unwind: "$ownerDoc" },
+    {
+      $lookup: {
+        from: "projects",
+        localField: "_id",
+        foreignField: "team",
+        as: "projectDocs",
+      },
+    },
+    {
+      $addFields: {
+        ownerName: "$ownerDoc.name",
+        memberCount: { $size: "$members" },
+        projectCount: { $size: "$projectDocs" },
+      },
+    },
+  ];
+
+  if (search) {
+    // ownerName only exists from here on, which is exactly what lets
+    // "search by admin name" fall out of this pipeline for free.
+    const pattern = { $regex: escapeRegExp(search), $options: "i" };
+    pipeline.push({
+      $match: { $or: [{ name: pattern }, { ownerName: pattern }] },
+    });
+  }
+
+  pipeline.push(
+    { $sort: { [sortField]: sortDirection } },
+    {
+      $facet: {
+        data: [
+          { $skip: skip },
+          { $limit: pageSize },
+          {
+            $project: {
+              name: 1,
+              owner: 1,
+              ownerName: 1,
+              memberCount: 1,
+              projectCount: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        ],
+        totalCount: [{ $count: "count" }],
+      },
+    },
   );
+
+  type FacetResult = {
+    data: Array<{
+      _id: mongoose.Types.ObjectId;
+      name: string;
+      owner: mongoose.Types.ObjectId;
+      ownerName: string;
+      memberCount: number;
+      projectCount: number;
+      createdAt: Date;
+      updatedAt: Date;
+    }>;
+    totalCount: Array<{ count: number }>;
+  };
+
+  const [result] = await Team.aggregate<FacetResult>(pipeline);
+  const rawTeams = result?.data ?? [];
+  const total = result?.totalCount[0]?.count ?? 0;
+
+  return {
+    teams: rawTeams.map((t) => ({
+      _id: t._id.toString(),
+      name: t.name,
+      owner: t.owner.toString(),
+      ownerName: t.ownerName,
+      memberCount: t.memberCount,
+      projectCount: t.projectCount,
+      createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
+    })),
+    total,
+    page,
+    pageSize,
+  };
 }
 
 export async function createTeam(userId: string, name: string) {
@@ -41,10 +153,48 @@ export async function updateTeamName(
   return team;
 }
 
-export async function addMember(team: HydratedDocument<TTeam>, email: string) {
-  const userToAdd = await User.findOne({ email });
+// candidates for the add-member picker: platform users not already on
+// this team, excluding deactivated accounts (a can't-log-in account is a
+// pointless add — this is a new decision, not copied from admin.service.ts's
+// listUsers, which deliberately includes inactive users for a different
+// reason: reactivating them). Small, non-paginated result set (capped at
+// 20) — same "small bounded list" reasoning listMyTeams already used for
+// Teams itself, not cursor machinery.
+export async function listEligibleMembers(
+  team: HydratedDocument<TTeam>,
+  search?: string,
+) {
+  const existingMemberIds = team.members.map((m) => m.user);
+
+  const filter: Record<string, unknown> = {
+    _id: { $nin: existingMemberIds },
+    isActive: true,
+  };
+  if (search) {
+    const pattern = { $regex: escapeRegExp(search), $options: "i" };
+    filter.$or = [{ name: pattern }, { email: pattern }];
+  }
+
+  const users = await User.find(filter)
+    .select("name email avatarUrl")
+    .limit(20);
+
+  return users.map((u) => ({
+    _id: u._id.toString(),
+    name: u.name,
+    email: u.email,
+    avatarUrl: u.avatarUrl,
+  }));
+}
+
+export async function addMember(
+  team: HydratedDocument<TTeam>,
+  userId: string,
+  role: "admin" | "member",
+) {
+  const userToAdd = await User.findById(userId);
   if (!userToAdd) {
-    throw new AppError("No account exists with that email", 404);
+    throw new AppError("User not found", 404);
   }
 
   const alreadyMember = team.members.some(
@@ -54,9 +204,15 @@ export async function addMember(team: HydratedDocument<TTeam>, email: string) {
     throw new AppError("User is already a member of this team", 409);
   }
 
-  team.members.push({ user: userToAdd._id, role: "member" });
+  team.members.push({ user: userToAdd._id, role });
   await team.save();
-  return team;
+  // without this, every member (not just the one just added) comes back
+  // as a bare id string instead of {_id,name,email,avatarUrl} — req.team
+  // (the source of `team` here) is fetched unpopulated by requireTeamRole,
+  // and the frontend replaces its whole currentTeam with this response,
+  // so an unpopulated return here corrupts every already-rendered member,
+  // not just the new one. Same populate getTeamById already uses.
+  return team.populate("members.user", "name email avatarUrl");
 }
 
 export async function removeMember(
@@ -87,7 +243,7 @@ export async function removeMember(
 
   team.members.pull({ _id: targetMembership._id });
   await team.save();
-  return team;
+  return team.populate("members.user", "name email avatarUrl");
 }
 
 export async function updateMemberRole(
@@ -128,7 +284,7 @@ export async function updateMemberRole(
 
   targetMembership.role = newRole;
   await team.save();
-  return team;
+  return team.populate("members.user", "name email avatarUrl");
 }
 
 export async function deleteTeam(

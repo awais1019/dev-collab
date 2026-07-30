@@ -4,11 +4,11 @@ import { toast } from "vue-sonner";
 import type { TAdminStatsResponse } from "@dev-collab/shared";
 import { fetchAdminStatsRequest } from "../services/admin.service.js";
 import { Card } from "../components/ui/card";
-import { Skeleton } from "../components/ui/skeleton";
 import PageHeader from "../components/PageHeader.vue";
+import StatGridSkeleton from "../components/skeletons/StatGridSkeleton.vue";
 
-// platform-wide, single-consumer, read-only — local state, same call as
-// AnalyticsView.vue (one mounted instance at a time, no need for a store).
+// platform-wide, single-consumer, read-only — local state (one mounted
+// instance at a time, no need for a store).
 const stats = ref<TAdminStatsResponse | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -29,7 +29,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-4 sm:p-6 max-w-3xl mx-auto space-y-6">
+  <div class="p-4 sm:p-6 max-w-8xl mx-auto space-y-6">
     <PageHeader title="Admin Dashboard" />
 
     <!-- kept as real navigation, not removed as "redundant with the
@@ -40,12 +40,7 @@ onMounted(async () => {
       <router-link to="/admin/teams" class="text-primary">Teams</router-link>
     </div>
 
-    <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-      <Card v-for="i in 4" :key="i" class="p-4 space-y-2">
-        <Skeleton class="h-3 w-20" />
-        <Skeleton class="h-7 w-12" />
-      </Card>
-    </div>
+    <StatGridSkeleton v-if="loading" :count="4" />
 
     <div v-else-if="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <Card class="p-4">

@@ -34,7 +34,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-4 sm:p-6 max-w-3xl mx-auto">
+  <div class="p-4 sm:p-6 max-w-8xl mx-auto">
     <div v-if="projectStore.loading" class="space-y-3">
       <Skeleton class="h-6 w-48" />
       <Skeleton class="h-4 w-full max-w-md" />

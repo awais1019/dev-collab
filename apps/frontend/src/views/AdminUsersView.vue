@@ -17,16 +17,16 @@ import {
 } from "../components/ui/table";
 import { Badge } from "../components/ui/badge";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
-import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
+import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
 
 const authStore = useAuthStore();
 
 // flat (not keyed) local state — a single top-level admin page, one
-// mounted instance at a time, same reasoning as AnalyticsView.vue. The
-// one mutation here (toggling isActive) just patches this array in place;
-// nothing else on the page reads this list, so no store is needed.
+// mounted instance at a time, no need for a store. The one mutation here
+// (toggling isActive) just patches this array in place; nothing else on
+// the page reads this list.
 const users = ref<TAdminUserResponse[]>([]);
 const nextCursor = ref<string | null>(null);
 const loading = ref(false);
@@ -88,12 +88,15 @@ onMounted(loadUsers);
 </script>
 
 <template>
-  <div class="p-4 sm:p-6 max-w-4xl mx-auto space-y-4">
+  <div class="p-4 sm:p-6 max-w-8xl mx-auto space-y-4">
     <PageHeader title="Users" />
 
-    <div v-if="loading && users.length === 0" class="space-y-2">
-      <Skeleton v-for="i in 5" :key="i" class="h-10 w-full" />
-    </div>
+    <TableSkeleton
+      v-if="loading && users.length === 0"
+      :columns="6"
+      :rows="5"
+      avatar-first-col
+    />
     <p v-else-if="users.length === 0" class="text-gray-500">No users.</p>
 
     <div v-else class="overflow-x-auto">
