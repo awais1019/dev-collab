@@ -13,6 +13,7 @@ import {
   updateTaskSchema,
   updateTaskStatusSchema,
   updateTaskAssigneesSchema,
+  listTasksQuerySchema,
 } from "@dev-collab/shared";
 
 // mounted at /api/projects/:projectId/tasks
@@ -21,6 +22,7 @@ projectTasksRouter.use(authMiddleware);
 projectTasksRouter.get(
   "/",
   requireProjectTeamRole("admin", "member"),
+  validate(listTasksQuerySchema, "query"),
   taskController.listProjectTasks,
 );
 projectTasksRouter.post(

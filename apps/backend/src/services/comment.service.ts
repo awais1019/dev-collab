@@ -129,5 +129,21 @@ export async function deleteComment(
   requestingUserId: string,
 ) {
   assertCanManageComment(comment, team, requestingUserId);
+
+  // captured before deleteOne() removes the document — mirrors
+  // deleteAttachment's "read what you need, then delete" ordering.
+  const taskId = comment.task.toString();
+
   await comment.deleteOne();
+
+  // same non-transactional single-write pattern as comment_added.
+  const actor = await User.findById(requestingUserId).select("name");
+  await ActivityLog.create({
+    entityType: "Comment",
+    entityId: comment._id,
+    action: "comment_deleted",
+    actor: requestingUserId,
+    actorName: actor?.name ?? "Unknown User",
+    metadata: { task: taskId },
+  });
 }

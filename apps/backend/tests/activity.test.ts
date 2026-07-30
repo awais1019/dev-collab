@@ -59,7 +59,7 @@ async function createTask(token: string, projectId: string, title: string) {
 }
 
 describe("Task activity feed", () => {
-  it("returns status + assignee changes newest-first, excludes comment_added", async () => {
+  it("returns created + status + assignee + comment changes newest-first", async () => {
     const { token: ownerToken, userId: ownerId } =
       await registerUser("owner1@example.com");
     const { userId: memberUserId } = await registerUser("member1@example.com");
@@ -71,6 +71,7 @@ describe("Task activity feed", () => {
       .send({ userId: memberUserId });
 
     const project = await createProject(ownerToken, team._id, "Project A");
+    // createTask itself now logs a task.created row — the first entry.
     const task = await createTask(ownerToken, project._id, "Task A");
 
     // sequence: status change, then assignee change, then a comment
@@ -97,18 +98,23 @@ describe("Task activity feed", () => {
       .set("Authorization", `Bearer ${ownerToken}`);
     expect(activityRes.status).toBe(200);
 
-    // comment_added is excluded (entityType:'Comment', out of scope for this
-    // task-entity feed) — only the two Task-entity rows come back
-    expect(activityRes.body.activities).toHaveLength(2);
+    // comment_added now IS included (entityType:'Comment', matched via
+    // metadata.task) — the old exclusion only made sense while Comments and
+    // Activity were separate panels; now they share one Task Detail page.
+    // 4 rows total: created, status changed, assignees changed, comment added.
+    expect(activityRes.body.activities).toHaveLength(4);
 
-    // newest-first: assignee change before status change
-    const [first, second] = activityRes.body.activities;
-    expect(first.action).toBe("task.assignees_changed");
-    expect(first.metadata).toMatchObject({ assignees: [memberUserId] });
-    expect(first.actorName).toBeTruthy();
-    expect(first.actor).toBe(ownerId);
-    expect(second.action).toBe("task.status_changed");
-    expect(second.metadata).toMatchObject({ from: "todo", to: "in-progress" });
+    // newest-first
+    const [first, second, third, fourth] = activityRes.body.activities;
+    expect(first.action).toBe("comment_added");
+    expect(first.metadata).toMatchObject({ task: task._id });
+    expect(second.action).toBe("task.assignees_changed");
+    expect(second.metadata).toMatchObject({ assignees: [memberUserId] });
+    expect(second.actorName).toBeTruthy();
+    expect(second.actor).toBe(ownerId);
+    expect(third.action).toBe("task.status_changed");
+    expect(third.metadata).toMatchObject({ from: "todo", to: "in-progress" });
+    expect(fourth.action).toBe("task.created");
 
     expect(activityRes.body.nextCursor).toBeNull();
   });
@@ -150,6 +156,9 @@ describe("Task activity feed", () => {
       expect(res.status).toBe(200);
     }
 
+    // createTask logs a task.created row too — 6 total rows now (1 created +
+    // 5 status changes), not just the 5 status changes.
+    const seenActions: string[] = [];
     const seenTos: string[] = [];
     let cursor: string | undefined;
     let pages = 0;
@@ -160,14 +169,20 @@ describe("Task activity feed", () => {
         .query({ limit: 2, ...(cursor ? { cursor } : {}) })
         .set("Authorization", `Bearer ${token}`);
       expect(res.status).toBe(200);
-      seenTos.push(...res.body.activities.map((a: any) => a.metadata.to));
+      for (const a of res.body.activities) {
+        seenActions.push(a.action);
+        if (a.action === "task.status_changed") seenTos.push(a.metadata.to);
+      }
       cursor = res.body.nextCursor ?? undefined;
       pages++;
       expect(pages).toBeLessThanOrEqual(10); // guard against an infinite loop on a bug
     } while (cursor);
 
-    expect(pages).toBe(3); // 2 + 2 + 1
-    // newest-first, so the walk sees the statuses in reverse application order
+    expect(pages).toBe(3); // 6 rows at limit 2 = 2 + 2 + 2
+    expect(seenActions).toHaveLength(6);
+    // newest-first, so the walk sees the statuses in reverse application
+    // order, ending with the task.created row (oldest of all).
     expect(seenTos).toEqual([...statuses].reverse());
+    expect(seenActions[seenActions.length - 1]).toBe("task.created");
   });
 });

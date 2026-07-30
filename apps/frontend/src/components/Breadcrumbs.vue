@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
+import { useTaskStore } from "../stores/task.store.js";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -15,16 +16,16 @@ import {
 const route = useRoute();
 const teamStore = useTeamStore();
 const projectStore = useProjectStore();
+const taskStore = useTaskStore();
 
 type Crumb = { label: string; to?: string };
 
-// max depth is 3 (Teams > Team > Members) — there's no standalone task
-// route (tasks render inline on ProjectDetailView), so nothing goes deeper
-// than that. There's no team-detail route anymore either (removed — member
-// management and delete moved into the Teams list itself), so a Team crumb
-// never links back to a "team home" page; it either isn't a link at all
-// (already on that team's Projects) or links to the team's Projects list
-// (the closest thing to a team home page that still exists).
+// max depth is 4 (Teams > Team > Project > Task). There's no team-detail
+// route (removed — member management and delete moved into the Teams list
+// itself), so a Team crumb never links back to a "team home" page; it
+// either isn't a link at all (already on that team's Projects) or links to
+// the team's Projects list (the closest thing to a team home page that
+// still exists).
 // Renders nothing on non-nested routes (Dashboard, Admin, the flat Teams
 // list, auth pages).
 const crumbs = computed<Crumb[]>(() => {
@@ -58,6 +59,24 @@ const crumbs = computed<Crumb[]>(() => {
       });
     }
     list.push({ label: project.title });
+    return list;
+  }
+
+  if (name === "task-detail") {
+    const task = taskStore.currentTask;
+    if (!task) return [];
+    const project = projectStore.currentProject;
+    const list: Crumb[] = [{ label: "Teams", to: "/teams" }];
+    if (teamStore.currentTeam) {
+      list.push({
+        label: teamStore.currentTeam.name,
+        to: `/teams/${teamStore.currentTeam._id}/projects`,
+      });
+    }
+    if (project) {
+      list.push({ label: project.title, to: `/projects/${project._id}` });
+    }
+    list.push({ label: task.title });
     return list;
   }
 

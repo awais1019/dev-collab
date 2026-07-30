@@ -49,6 +49,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/tasks/:id",
+      name: "task-detail",
+      component: () => import("../views/TaskDetailView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/admin",
       name: "admin-dashboard",
       component: () => import("../views/AdminDashboardView.vue"),

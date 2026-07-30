@@ -1,72 +1,69 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import type { TTaskResponse } from "@dev-collab/shared";
+import { computed, onMounted } from "vue";
+import type { TTaskListItemResponse } from "@dev-collab/shared";
 import { useTaskStore } from "../stores/task.store.js";
 import TaskCard from "./TaskCard.vue";
-import TaskFormModal from "./TaskFormModal.vue";
 import { Skeleton } from "./ui/skeleton";
-import { Button } from "./ui/button";
 
 const props = defineProps<{
   projectId: string;
 }>();
 
+const emit = defineEmits<{
+  edit: [task: TTaskListItemResponse];
+}>();
+
 const taskStore = useTaskStore();
 
-const showFormModal = ref(false);
-const editingTask = ref<TTaskResponse | null>(null);
+// owns its own fetch now (moved out of ProjectDetailView) — Kanban always
+// wants "everything, sorted by creation," never the search/sort/status
+// filter TaskListView applies to itself; a generous pageSize stands in for
+// true "show me all of them" since the list endpoint is otherwise paginated.
+// Refetches on every mount, so switching back from List view (which may
+// have left a filtered/sorted taskStore.tasks behind) always shows a fresh,
+// complete board.
+onMounted(() => {
+  taskStore.fetchTasks(props.projectId, {
+    pageSize: 100,
+    sortBy: "createdAt",
+    sortOrder: "desc",
+  });
+});
 
-const COLUMNS: { status: TTaskResponse["status"]; label: string }[] = [
+const COLUMNS: { status: TTaskListItemResponse["status"]; label: string }[] = [
   { status: "todo", label: "To Do" },
   { status: "in-progress", label: "In Progress" },
   { status: "done", label: "Done" },
 ];
 
-// read-only client-side grouping of already-fetched tasks — NOT the same as
-// Projects' archived-toggle, which always refetches from the server. Status
-// changes go through taskStore.changeStatus (a real PATCH), so this grouping
-// just reflects whatever's already in taskStore.tasks.
-function tasksForStatus(status: TTaskResponse["status"]) {
+// read-only client-side grouping of already-fetched tasks — status changes
+// go through taskStore.changeStatus (a real PATCH + refetch), so this
+// grouping just reflects whatever's currently in taskStore.tasks.
+function tasksForStatus(status: TTaskListItemResponse["status"]) {
   return taskStore.tasks.filter((t) => t.status === status);
 }
 
 const hasTasks = computed(() => taskStore.tasks.length > 0);
 
-function openCreateModal() {
-  editingTask.value = null;
-  showFormModal.value = true;
-}
-
-function openEditModal(task: TTaskResponse) {
-  editingTask.value = task;
-  showFormModal.value = true;
-}
-
-function closeModal() {
-  showFormModal.value = false;
-  editingTask.value = null;
+function handleEdit(task: TTaskListItemResponse) {
+  emit("edit", task);
 }
 </script>
 
 <template>
   <div>
-    <div class="flex justify-between items-center mb-4">
-      <h2 class="text-lg font-semibold">Tasks</h2>
-      <Button size="sm" @click="openCreateModal">+ New Task</Button>
-    </div>
-
     <div v-if="taskStore.loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div
         v-for="col in 3"
         :key="col"
-        class="bg-gray-50 rounded-lg p-3 space-y-2"
+        class="bg-muted/50 rounded-lg p-3 space-y-2"
       >
         <Skeleton class="h-4 w-20 mb-3" />
         <Skeleton class="h-16 w-full rounded" />
         <Skeleton class="h-16 w-full rounded" />
       </div>
     </div>
-    <p v-else-if="!hasTasks" class="text-gray-500">
+    <p v-else-if="!hasTasks" class="text-muted-foreground">
       No tasks yet. Create one to get started.
     </p>
 
@@ -74,11 +71,11 @@ function closeModal() {
       <div
         v-for="column in COLUMNS"
         :key="column.status"
-        class="bg-gray-50 rounded-lg p-3"
+        class="bg-muted/50 rounded-lg p-3"
       >
-        <h3 class="text-sm font-medium text-gray-600 mb-3">
+        <h3 class="text-sm font-medium text-muted-foreground mb-3">
           {{ column.label }}
-          <span class="text-xs text-gray-400"
+          <span class="text-xs text-muted-foreground/70"
             >({{ tasksForStatus(column.status).length }})</span
           >
         </h3>
@@ -87,18 +84,10 @@ function closeModal() {
             v-for="task in tasksForStatus(column.status)"
             :key="task._id"
             :task="task"
-            @edit="openEditModal"
+            @edit="handleEdit"
           />
         </div>
       </div>
     </div>
-
-    <TaskFormModal
-      v-if="showFormModal"
-      :project-id="projectId"
-      :task="editingTask"
-      @close="closeModal"
-      @saved="closeModal"
-    />
   </div>
 </template>

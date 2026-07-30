@@ -130,6 +130,14 @@ describe("Comments", () => {
       .get(`/api/tasks/${task._id}/comments`)
       .set("Authorization", `Bearer ${token}`);
     expect(listRes.body.comments).toHaveLength(0);
+
+    const logs = await ActivityLog.find({
+      entityType: "Comment",
+      entityId: commentId,
+      action: "comment_deleted",
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]!.metadata).toMatchObject({ task: task._id });
   });
 
   it("blocks delete for a team member who is neither the author nor an admin", async () => {

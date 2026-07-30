@@ -16,9 +16,18 @@ import {
   SelectValue,
 } from "./ui/select";
 
+// narrowed to just the fields this form actually reads/writes — never
+// `attachments` — so both TTaskResponse (Task Detail's full shape) and
+// TTaskListItemResponse (Board/List's lean shape) satisfy this prop with
+// zero mapping at either call site.
+type TEditableTask = Pick<
+  TTaskResponse,
+  "_id" | "title" | "description" | "priority" | "dueDate" | "assignees"
+>;
+
 const props = defineProps<{
   projectId: string;
-  task?: TTaskResponse | null;
+  task?: TEditableTask | null;
 }>();
 
 const emit = defineEmits<{
