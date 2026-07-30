@@ -25,7 +25,10 @@ export async function listProjectTasks(
   // commentCount, since $lookup always returns an array — empty if no
   // matching comments — so $size correctly yields 0 with no omission risk.
   // attachmentCount needs no $lookup at all — attachments are already
-  // embedded on the Task document, so $size reads it directly.
+  // embedded on the Task document, so $size reads it directly. Some tasks
+  // predate the attachments field entirely (pre-Day-13 seed data) and have
+  // no `attachments` key at all — $size throws on a missing field (only
+  // accepts an actual array), so $ifNull defaults it to [] first.
   const skip = (page - 1) * pageSize;
   const sortDirection = sortOrder === "asc" ? 1 : -1;
   const sortField =
@@ -51,7 +54,7 @@ export async function listProjectTasks(
     {
       $addFields: {
         commentCount: { $size: "$commentDocs" },
-        attachmentCount: { $size: "$attachments" },
+        attachmentCount: { $size: { $ifNull: ["$attachments", []] } },
       },
     },
   ];
