@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import type { TTaskListItemResponse } from "@dev-collab/shared";
 import { useProjectStore } from "../stores/project.store.js";
 import { useTeamStore } from "../stores/team.store.js";
-import { useTaskStore } from "../stores/task.store.js";
 import TaskBoard from "../components/TaskBoard.vue";
+import TaskListView from "../components/TaskListView.vue";
+import TaskFormModal from "../components/TaskFormModal.vue";
+import ViewToggle from "../components/ViewToggle.vue";
 import { Skeleton } from "../components/ui/skeleton";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
 
 const route = useRoute();
 const projectStore = useProjectStore();
 const teamStore = useTeamStore();
-const taskStore = useTaskStore();
 
 const projectId = route.params.id as string;
 
@@ -29,8 +33,36 @@ onMounted(async () => {
     await teamStore.fetchTeamById(project.team);
   }
 
-  await taskStore.fetchTasks(projectId);
+  // task fetching itself now lives in TaskBoard/TaskListView, not here —
+  // each owns its own fetch (Board wants "everything," List wants its own
+  // paginated/filtered page), so a single parent-owned fetch can't serve
+  // both correctly. See task.store.ts's lastProjectId note.
 });
+
+// grid = Kanban board (the existing default), list = the new table view —
+// same ViewToggle already built for Teams/Projects, reused as-is.
+const viewMode = ref<"list" | "grid">("grid");
+
+// hoisted up from TaskBoard so ONE modal instance serves both view modes —
+// mirrors ProjectListView.vue owning one ProjectFormModal for its own grid
+// and table modes.
+const showFormModal = ref(false);
+const editingTask = ref<TTaskListItemResponse | null>(null);
+
+function openCreateModal() {
+  editingTask.value = null;
+  showFormModal.value = true;
+}
+
+function openEditModal(task: TTaskListItemResponse) {
+  editingTask.value = task;
+  showFormModal.value = true;
+}
+
+function closeModal() {
+  showFormModal.value = false;
+  editingTask.value = null;
+}
 </script>
 
 <template>
@@ -43,22 +75,43 @@ onMounted(async () => {
 
     <div v-else-if="projectStore.currentProject">
       <PageHeader :title="projectStore.currentProject.title">
-        <span
+        <Badge
           v-if="projectStore.currentProject.status === 'archived'"
-          class="text-xs text-gray-500 border rounded px-1.5 py-0.5"
+          variant="secondary"
         >
-          archived
-        </span>
+          Archived
+        </Badge>
       </PageHeader>
 
       <p
         v-if="projectStore.currentProject.description"
-        class="text-gray-600 mb-6"
+        class="text-muted-foreground mb-6"
       >
         {{ projectStore.currentProject.description }}
       </p>
 
-      <TaskBoard :project-id="projectId" />
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <h2 class="text-lg font-semibold">Tasks</h2>
+        <div class="flex items-center gap-3">
+          <ViewToggle v-model="viewMode" />
+          <Button size="sm" @click="openCreateModal">+ New Task</Button>
+        </div>
+      </div>
+
+      <TaskBoard
+        v-if="viewMode === 'grid'"
+        :project-id="projectId"
+        @edit="openEditModal"
+      />
+      <TaskListView v-else :project-id="projectId" @edit="openEditModal" />
+
+      <TaskFormModal
+        v-if="showFormModal"
+        :project-id="projectId"
+        :task="editingTask"
+        @close="closeModal"
+        @saved="closeModal"
+      />
     </div>
   </div>
 </template>

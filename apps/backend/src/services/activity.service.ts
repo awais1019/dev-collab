@@ -30,29 +30,41 @@ function decodeCursor(cursor: string): TCursor {
   }
 }
 
+// extracted so it can be combined with the entity-type $or via $and below,
+// rather than the two $or clauses colliding under the same filter key.
+function buildCursorMatch(cursor: string) {
+  const decoded = decodeCursor(cursor);
+  return {
+    $or: [
+      { createdAt: { $lt: decoded.createdAt } },
+      { createdAt: decoded.createdAt, _id: { $lt: decoded.id } },
+    ],
+  };
+}
+
 export async function listTaskActivity(
   taskId: string,
   cursor?: string,
   limit = DEFAULT_LIMIT,
 ) {
   const effectiveLimit = Math.min(limit, MAX_LIMIT);
-  // uses the existing {entityType:1, entityId:1, createdAt:-1} index from
-  // Day 2 — task-entity only, deliberately excludes Comment-entity rows
-  // (comment_added is logged under entityType:'Comment' with the task id
-  // only in metadata.task, unindexed for this lookup; comments already
-  // render in the Comments panel right below this feed).
-  const filter: Record<string, unknown> = {
-    entityType: "Task",
-    entityId: taskId,
+  // Task-entity rows use the {entityType:1, entityId:1, createdAt:-1} index
+  // from Day 2. Comment-entity rows (comment_added/comment_deleted) are
+  // matched via metadata.task instead — that field is unindexed, a real
+  // (accepted-at-this-scale) query-plan cost. This used to deliberately
+  // exclude Comment rows to avoid duplicating the separate Comments panel;
+  // now that Comments and Activity share one Task Detail page, that
+  // reasoning no longer applies, so both entity types are included here.
+  const entityMatch = {
+    $or: [
+      { entityType: "Task", entityId: taskId },
+      { entityType: "Comment", "metadata.task": taskId },
+    ],
   };
 
-  if (cursor) {
-    const decoded = decodeCursor(cursor);
-    filter.$or = [
-      { createdAt: { $lt: decoded.createdAt } },
-      { createdAt: decoded.createdAt, _id: { $lt: decoded.id } },
-    ];
-  }
+  const filter: Record<string, unknown> = cursor
+    ? { $and: [entityMatch, buildCursorMatch(cursor)] }
+    : entityMatch;
 
   const rows = await ActivityLog.find(filter)
     .sort({ createdAt: -1, _id: -1 })

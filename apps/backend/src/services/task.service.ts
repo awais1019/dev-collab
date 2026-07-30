@@ -11,14 +11,127 @@ import { User } from "../models/user.model.js";
 import { AppError } from "../utils/AppError.js";
 import { enqueueNotification } from "../jobs/queues/notification.queue.js";
 import { logger } from "../config/logger.js";
+import type { ListTasksQuery } from "@dev-collab/shared";
+import { escapeRegExp } from "../utils/escapeRegExp.js";
 
-export async function listProjectTasks(projectId: string, status?: string) {
-  const filter: Record<string, unknown> = { project: projectId };
-  if (status) {
-    filter.status = status;
+export async function listProjectTasks(
+  projectId: string,
+  query: ListTasksQuery,
+) {
+  const { search, page, pageSize, sortBy, sortOrder, status } = query;
+
+  // Same aggregation-pipeline shape as team.service.ts's listMyTeams /
+  // project.service.ts's listTeamProjects: $lookup (not $group) for
+  // commentCount, since $lookup always returns an array — empty if no
+  // matching comments — so $size correctly yields 0 with no omission risk.
+  // attachmentCount needs no $lookup at all — attachments are already
+  // embedded on the Task document, so $size reads it directly.
+  const skip = (page - 1) * pageSize;
+  const sortDirection = sortOrder === "asc" ? 1 : -1;
+  const sortField =
+    sortBy === "title" || sortBy === "priority" || sortBy === "dueDate"
+      ? sortBy
+      : "createdAt";
+
+  const pipeline: mongoose.PipelineStage[] = [
+    {
+      $match: {
+        project: new mongoose.Types.ObjectId(projectId),
+        ...(status ? { status } : {}),
+      },
+    },
+    {
+      $lookup: {
+        from: "comments",
+        localField: "_id",
+        foreignField: "task",
+        as: "commentDocs",
+      },
+    },
+    {
+      $addFields: {
+        commentCount: { $size: "$commentDocs" },
+        attachmentCount: { $size: "$attachments" },
+      },
+    },
+  ];
+
+  if (search) {
+    const pattern = { $regex: escapeRegExp(search), $options: "i" };
+    pipeline.push({
+      $match: { $or: [{ title: pattern }, { description: pattern }] },
+    });
   }
-  // uses the {project:1, status:1} compound index on Task
-  return Task.find(filter).sort({ createdAt: -1 });
+
+  pipeline.push(
+    { $sort: { [sortField]: sortDirection } },
+    {
+      $facet: {
+        data: [
+          { $skip: skip },
+          { $limit: pageSize },
+          {
+            $project: {
+              title: 1,
+              description: 1,
+              project: 1,
+              assignees: 1,
+              status: 1,
+              priority: 1,
+              dueDate: 1,
+              commentCount: 1,
+              attachmentCount: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        ],
+        totalCount: [{ $count: "count" }],
+      },
+    },
+  );
+
+  type FacetResult = {
+    data: Array<{
+      _id: mongoose.Types.ObjectId;
+      title: string;
+      description?: string;
+      project: mongoose.Types.ObjectId;
+      assignees: mongoose.Types.ObjectId[];
+      status: "todo" | "in-progress" | "done";
+      priority: number;
+      dueDate?: Date;
+      commentCount: number;
+      attachmentCount: number;
+      createdAt: Date;
+      updatedAt: Date;
+    }>;
+    totalCount: Array<{ count: number }>;
+  };
+
+  const [result] = await Task.aggregate<FacetResult>(pipeline);
+  const rawTasks = result?.data ?? [];
+  const total = result?.totalCount[0]?.count ?? 0;
+
+  return {
+    tasks: rawTasks.map((t) => ({
+      _id: t._id.toString(),
+      title: t.title,
+      description: t.description,
+      project: t.project.toString(),
+      assignees: t.assignees.map((a) => a.toString()),
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.dueDate?.toISOString(),
+      commentCount: t.commentCount,
+      attachmentCount: t.attachmentCount,
+      createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
+    })),
+    total,
+    page,
+    pageSize,
+  };
 }
 
 function assertAssigneesAreTeamMembers(
@@ -46,6 +159,7 @@ export async function createTask(
     priority?: number;
     dueDate?: Date;
   },
+  requestingUserId: string,
 ) {
   if (input.assignees?.length) {
     assertAssigneesAreTeamMembers(input.assignees, team);
@@ -59,6 +173,20 @@ export async function createTask(
     priority: input.priority,
     dueDate: input.dueDate,
   });
+
+  // no transaction — single-document create, same reasoning as
+  // comment.service.ts's createComment: not a multi-collection cascade
+  // that needs atomicity, just a log write after the fact.
+  const actor = await User.findById(requestingUserId).select("name");
+  await ActivityLog.create({
+    entityType: "Task",
+    entityId: task._id,
+    action: "task.created",
+    actor: requestingUserId,
+    actorName: actor?.name ?? "Unknown User",
+    metadata: {},
+  });
+
   return task;
 }
 
@@ -109,12 +237,30 @@ export async function updateTask(
 ) {
   assertCanManageTask(task, project, team, requestingUserId);
 
+  // snapshot before mutating — same diff-before-mutate technique
+  // updateTaskAssignees already uses — only log when priority genuinely
+  // changes, not on every title/description/dueDate edit.
+  const previousPriority = task.priority;
+
   if (updates.title !== undefined) task.title = updates.title;
   if (updates.description !== undefined) task.description = updates.description;
   if (updates.priority !== undefined) task.priority = updates.priority;
   if (updates.dueDate !== undefined) task.dueDate = updates.dueDate;
 
   await task.save();
+
+  if (updates.priority !== undefined && updates.priority !== previousPriority) {
+    const actor = await User.findById(requestingUserId).select("name");
+    await ActivityLog.create({
+      entityType: "Task",
+      entityId: task._id,
+      action: "task.priority_changed",
+      actor: requestingUserId,
+      actorName: actor?.name ?? "Unknown User",
+      metadata: { from: previousPriority, to: updates.priority },
+    });
+  }
+
   return task;
 }
 
@@ -248,6 +394,17 @@ export async function addAttachment(
   attachment.url = `/api/tasks/${task._id.toString()}/attachments/${attachment._id.toString()}`;
 
   await task.save();
+
+  const actor = await User.findById(uploaderId).select("name");
+  await ActivityLog.create({
+    entityType: "Task",
+    entityId: task._id,
+    action: "task.attachment_uploaded",
+    actor: uploaderId,
+    actorName: actor?.name ?? "Unknown User",
+    metadata: { filename: attachment.originalName },
+  });
+
   return task;
 }
 
@@ -275,6 +432,7 @@ export async function deleteAttachment(
   assertCanManageTask(task, project, team, requestingUserId);
 
   const attachment = getAttachment(task, attachmentId);
+  const originalName = attachment.originalName;
   const filePath = path.join(
     process.cwd(),
     "uploads",
@@ -290,6 +448,16 @@ export async function deleteAttachment(
     if (err && err.code !== "ENOENT") {
       logger.warn({ err, filePath }, "Failed to delete attachment file");
     }
+  });
+
+  const actor = await User.findById(requestingUserId).select("name");
+  await ActivityLog.create({
+    entityType: "Task",
+    entityId: task._id,
+    action: "task.attachment_removed",
+    actor: requestingUserId,
+    actorName: actor?.name ?? "Unknown User",
+    metadata: { filename: originalName },
   });
 
   return task;

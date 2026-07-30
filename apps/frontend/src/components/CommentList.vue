@@ -5,6 +5,7 @@ import { useTeamStore } from "../stores/team.store.js";
 import { useCommentStore } from "../stores/comment.store.js";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Button } from "./ui/button";
 import FeedSkeleton from "./skeletons/FeedSkeleton.vue";
 
 const props = defineProps<{
@@ -96,7 +97,7 @@ function relativeTime(iso: string): string {
 <template>
   <div class="space-y-2">
     <FeedSkeleton v-if="loading && comments.length === 0" :count="2" />
-    <p v-else-if="comments.length === 0" class="text-xs text-gray-500">
+    <p v-else-if="comments.length === 0" class="text-sm text-muted-foreground">
       No comments yet.
     </p>
 
@@ -104,44 +105,48 @@ function relativeTime(iso: string): string {
       <li
         v-for="comment in comments"
         :key="comment._id"
-        class="border rounded px-2 py-1.5"
+        class="rounded-lg border p-3"
       >
         <div class="flex justify-between items-start gap-2">
-          <div class="flex items-center gap-1.5">
-            <Avatar class="size-4">
-              <AvatarFallback class="text-[8px]">
+          <div class="flex items-center gap-2">
+            <Avatar class="size-6">
+              <AvatarFallback class="text-xs">
                 {{ authorName(comment.author)[0] }}
               </AvatarFallback>
             </Avatar>
-            <span class="text-xs font-medium">{{
+            <span class="text-sm font-medium">{{
               authorName(comment.author)
             }}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="text-xs text-gray-400 font-mono">{{
+            <span class="text-xs text-muted-foreground font-mono">{{
               relativeTime(comment.createdAt)
             }}</span>
-            <button
+            <Button
               v-if="canDelete(comment.author)"
-              class="text-destructive text-xs"
+              variant="ghost"
+              size="xs"
+              class="text-destructive"
               @click="requestDelete(comment._id)"
             >
               Delete
-            </button>
+            </Button>
           </div>
         </div>
-        <p class="text-xs text-gray-700 mt-1">{{ comment.body }}</p>
+        <p class="text-sm mt-2">{{ comment.body }}</p>
       </li>
     </ul>
 
-    <button
+    <Button
       v-if="hasMore"
-      class="text-xs text-primary"
+      variant="link"
+      size="sm"
+      class="h-auto p-0"
       :disabled="loading"
       @click="loadMore"
     >
       {{ loading ? "Loading..." : "Load older comments" }}
-    </button>
+    </Button>
 
     <ConfirmDialog
       :open="!!pendingDeleteId"

@@ -38,21 +38,21 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <form @submit.prevent="handleSubmit" class="space-y-1.5">
+  <form @submit.prevent="handleSubmit" class="space-y-2">
     <textarea
       v-model="body"
-      rows="2"
+      rows="3"
       placeholder="Add a comment..."
-      class="w-full border rounded px-2 py-1.5 text-xs"
+      class="w-full rounded-md border px-3 py-2 text-sm"
       :disabled="isSubmitting"
     />
 
-    <p v-if="validationError" class="text-destructive text-xs">
+    <p v-if="validationError" class="text-destructive text-sm">
       {{ validationError }}
     </p>
 
-    <Button type="submit" size="xs" :disabled="isSubmitting">
-      {{ isSubmitting ? "Posting..." : "Post" }}
+    <Button type="submit" size="sm" :disabled="isSubmitting">
+      {{ isSubmitting ? "Posting..." : "Post Comment" }}
     </Button>
   </form>
 </template>

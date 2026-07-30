@@ -3,19 +3,24 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
   TTaskResponse,
+  TTaskListResponse,
 } from "@dev-collab/shared";
 
 export async function fetchTasksRequest(
   projectId: string,
-  status?: string,
-): Promise<TTaskResponse[]> {
-  const res = await api.get<{ tasks: TTaskResponse[] }>(
-    `/projects/${projectId}/tasks`,
-    {
-      params: status ? { status } : {},
-    },
-  );
-  return res.data.tasks;
+  params?: {
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    sortBy?: "title" | "priority" | "dueDate" | "createdAt";
+    sortOrder?: "asc" | "desc";
+    status?: "todo" | "in-progress" | "done";
+  },
+): Promise<TTaskListResponse> {
+  const res = await api.get<TTaskListResponse>(`/projects/${projectId}/tasks`, {
+    params,
+  });
+  return res.data;
 }
 
 export async function fetchTaskByIdRequest(id: string): Promise<TTaskResponse> {

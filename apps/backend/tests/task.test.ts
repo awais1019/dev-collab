@@ -319,4 +319,259 @@ describe("Tasks", () => {
     expect(doneList.body.tasks).toHaveLength(1);
     expect(doneList.body.tasks[0].title).toBe("Task G1");
   });
+
+  it("creating a task writes a task.created ActivityLog entry", async () => {
+    const { token, userId } = await registerUser("owner10@example.com");
+    const team = await createTeam(token, "Team 10");
+    const project = await createProject(token, team._id, "Project J");
+
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Task J" });
+    const taskId = createRes.body.task._id;
+
+    const logs = await ActivityLog.find({
+      entityType: "Task",
+      entityId: taskId,
+      action: "task.created",
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]!.actor.toString()).toBe(userId);
+  });
+
+  it("changing priority writes a task.priority_changed entry only when priority actually changes", async () => {
+    const { token } = await registerUser("owner11@example.com");
+    const team = await createTeam(token, "Team 11");
+    const project = await createProject(token, team._id, "Project K");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Task K", priority: 3 });
+    const taskId = createRes.body.task._id;
+
+    // editing title only — priority unchanged, no log expected
+    await request(app)
+      .patch(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Task K renamed" });
+    const noChangeLogs = await ActivityLog.find({
+      entityType: "Task",
+      entityId: taskId,
+      action: "task.priority_changed",
+    });
+    expect(noChangeLogs).toHaveLength(0);
+
+    // now actually change priority
+    const priorityRes = await request(app)
+      .patch(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ priority: 5 });
+    expect(priorityRes.status).toBe(200);
+
+    const logs = await ActivityLog.find({
+      entityType: "Task",
+      entityId: taskId,
+      action: "task.priority_changed",
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]!.metadata).toMatchObject({ from: 3, to: 5 });
+  });
+
+  it("uploading and deleting an attachment writes ActivityLog entries", async () => {
+    const { token } = await registerUser("owner12@example.com");
+    const team = await createTeam(token, "Team 12");
+    const project = await createProject(token, team._id, "Project L");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Task L" });
+    const taskId = createRes.body.task._id;
+
+    const uploadRes = await request(app)
+      .post(`/api/tasks/${taskId}/attachments`)
+      .set("Authorization", `Bearer ${token}`)
+      .attach("file", Buffer.from("hello"), {
+        filename: "notes.txt",
+        contentType: "text/plain",
+      });
+    expect(uploadRes.status).toBe(201);
+    const attachmentId = uploadRes.body.task.attachments[0]._id;
+
+    const uploadLogs = await ActivityLog.find({
+      entityType: "Task",
+      entityId: taskId,
+      action: "task.attachment_uploaded",
+    });
+    expect(uploadLogs).toHaveLength(1);
+    expect(uploadLogs[0]!.metadata).toMatchObject({ filename: "notes.txt" });
+
+    const deleteRes = await request(app)
+      .delete(`/api/tasks/${taskId}/attachments/${attachmentId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(deleteRes.status).toBe(200);
+
+    const removeLogs = await ActivityLog.find({
+      entityType: "Task",
+      entityId: taskId,
+      action: "task.attachment_removed",
+    });
+    expect(removeLogs).toHaveLength(1);
+    expect(removeLogs[0]!.metadata).toMatchObject({ filename: "notes.txt" });
+  });
+
+  describe("GET /api/projects/:projectId/tasks (search + pagination + counts)", () => {
+    it("returns commentCount and attachmentCount alongside each task", async () => {
+      const { token } = await registerUser("owner13@example.com");
+      const team = await createTeam(token, "Team 13");
+      const project = await createProject(token, team._id, "Project M");
+      const createRes = await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Task M" });
+      const taskId = createRes.body.task._id;
+
+      await request(app)
+        .post(`/api/tasks/${taskId}/comments`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ body: "A comment" });
+      await request(app)
+        .post(`/api/tasks/${taskId}/attachments`)
+        .set("Authorization", `Bearer ${token}`)
+        .attach("file", Buffer.from("hi"), {
+          filename: "a.txt",
+          contentType: "text/plain",
+        });
+
+      const res = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(1);
+      expect(res.body.tasks[0].commentCount).toBe(1);
+      expect(res.body.tasks[0].attachmentCount).toBe(1);
+      // list-item shape drops the full embedded attachments array
+      expect(res.body.tasks[0].attachments).toBeUndefined();
+    });
+
+    it("matches search against title or description", async () => {
+      const { token } = await registerUser("owner14@example.com");
+      const team = await createTeam(token, "Team 14");
+      const project = await createProject(token, team._id, "Project N");
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Zephyr rewrite", description: "unrelated text" });
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Other task", description: "mentions zephyr here" });
+
+      const res = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ search: "zephyr" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.body.total).toBe(2);
+
+      const noMatch = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ search: "nonexistentxyz" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(noMatch.body.total).toBe(0);
+    });
+
+    it("paginates with page/pageSize and reports an accurate total", async () => {
+      const { token } = await registerUser("owner15@example.com");
+      const team = await createTeam(token, "Team 15");
+      const project = await createProject(token, team._id, "Project O");
+      for (let i = 1; i <= 5; i++) {
+        await request(app)
+          .post(`/api/projects/${project._id}/tasks`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ title: `Task ${i}` });
+      }
+
+      const page1 = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ page: 1, pageSize: 2 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(page1.body.tasks).toHaveLength(2);
+      expect(page1.body.total).toBe(5);
+      expect(page1.body.page).toBe(1);
+      expect(page1.body.pageSize).toBe(2);
+
+      const page3 = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ page: 3, pageSize: 2 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(page3.body.tasks).toHaveLength(1);
+    });
+
+    it("sorts by priority", async () => {
+      const { token } = await registerUser("owner16@example.com");
+      const team = await createTeam(token, "Team 16");
+      const project = await createProject(token, team._id, "Project P");
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Low priority", priority: 1 });
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "High priority", priority: 5 });
+
+      const asc = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ sortBy: "priority", sortOrder: "asc" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(asc.body.tasks.map((t: any) => t.title)).toEqual([
+        "Low priority",
+        "High priority",
+      ]);
+
+      const desc = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ sortBy: "priority", sortOrder: "desc" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(desc.body.tasks.map((t: any) => t.title)).toEqual([
+        "High priority",
+        "Low priority",
+      ]);
+    });
+
+    it("defaults to createdAt desc (newest first) when sortBy is omitted", async () => {
+      const { token } = await registerUser("owner17@example.com");
+      const team = await createTeam(token, "Team 17");
+      const project = await createProject(token, team._id, "Project Q");
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Created First" });
+      await request(app)
+        .post(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Created Second" });
+
+      const res = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.body.tasks.map((t: any) => t.title)).toEqual([
+        "Created Second",
+        "Created First",
+      ]);
+    });
+
+    it("rejects an invalid page value with 400", async () => {
+      const { token } = await registerUser("owner18@example.com");
+      const team = await createTeam(token, "Team 18");
+      const project = await createProject(token, team._id, "Project R");
+
+      const res = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .query({ page: 0 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(400);
+    });
+  });
 });

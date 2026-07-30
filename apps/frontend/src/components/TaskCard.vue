@@ -1,86 +1,66 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { TTaskResponse } from "@dev-collab/shared";
+import { useRouter } from "vue-router";
+import type { TTaskListItemResponse } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import { useTaskStore } from "../stores/task.store.js";
-import CommentList from "./CommentList.vue";
-import CommentForm from "./CommentForm.vue";
-import AttachmentList from "./AttachmentList.vue";
-import AttachmentUploadForm from "./AttachmentUploadForm.vue";
-import ActivityFeed from "./ActivityFeed.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
-import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { Badge } from "./ui/badge";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import {
+  PaperclipIcon,
+  MessageSquareIcon,
+  CalendarIcon,
+  MoreVerticalIcon,
+} from "@lucide/vue";
 
 const props = defineProps<{
-  task: TTaskResponse;
+  task: TTaskListItemResponse;
 }>();
 
 const emit = defineEmits<{
-  edit: [task: TTaskResponse];
+  edit: [task: TTaskListItemResponse];
 }>();
 
+const router = useRouter();
 const authStore = useAuthStore();
 const teamStore = useTeamStore();
 const projectStore = useProjectStore();
 const taskStore = useTaskStore();
 
-const STATUS_OPTIONS: TTaskResponse["status"][] = [
-  "todo",
-  "in-progress",
-  "done",
-];
-// prettified for display only — the underlying status value stays the raw
-// hyphenated slug used everywhere else (API, store, ActivityFeed's own copy
-// of this same mapping).
-const STATUS_LABELS: Record<TTaskResponse["status"], string> = {
+// prettified for display — the underlying status value stays the raw
+// hyphenated slug used everywhere else (API, store).
+const STATUS_LABELS: Record<TTaskListItemResponse["status"], string> = {
   todo: "Todo",
   "in-progress": "In Progress",
   done: "Done",
 };
-// short mono codes for the status trigger itself — the signature monospace
-// treatment (task IDs, timestamps, status codes), everywhere else stays
-// restrained per the design brief.
-const STATUS_CODES: Record<TTaskResponse["status"], string> = {
-  todo: "TODO",
-  "in-progress": "IN-PROG",
-  done: "DONE",
-};
 // maps to the --status-* CSS custom properties defined in style.css
-const STATUS_DOT_STYLE: Record<TTaskResponse["status"], string> = {
+const STATUS_DOT_STYLE: Record<TTaskListItemResponse["status"], string> = {
   todo: "var(--status-todo)",
   "in-progress": "var(--status-in-progress)",
   done: "var(--status-done)",
 };
 
-// cosmetic short id derived from the existing Mongo _id — NOT a real
-// sequential counter (that would need a backend schema change, out of
-// scope for a presentation-only pass), just the dev-tool-authentic visual.
+// cosmetic short id derived from the existing Mongo _id — not a real
+// sequential counter, just the dev-tool-authentic visual.
 const shortTaskId = computed(
   () => `TASK-${props.task._id.slice(-4).toUpperCase()}`,
 );
 
-// TaskCard had no expand/detail state before comments — this is that pattern.
-// CommentList/CommentForm only mount while expanded (v-if below), which is
-// what keeps comments from being fetched for every task on initial board load.
-const isExpanded = ref(false);
-function toggleExpanded() {
-  isExpanded.value = !isExpanded.value;
-}
-
-// UI-convenience only — hides buttons the backend would reject anyway.
+// UI-convenience only — hides menu items the backend would reject anyway.
 // Real enforcement is assertCanManageTask() in task.service.ts (backend):
-// team-admin OR task-assignee OR project-owner, same OR check, not re-derived here.
+// team-admin OR task-assignee OR project-owner, same OR check, not
+// re-derived here.
 const canManage = computed(
   () =>
     teamStore.currentUserRoleInCurrentTeam === "admin" ||
@@ -88,13 +68,19 @@ const canManage = computed(
     projectStore.currentProject?.owner === authStore.user?.id,
 );
 
-function assigneeName(userId: string) {
-  const member = teamStore.currentTeam?.members.find((m) => {
-    const memberUserId = typeof m.user === "string" ? m.user : m.user._id;
-    return memberUserId === userId;
+function assigneeNames() {
+  return props.task.assignees.map((id) => {
+    const member = teamStore.currentTeam?.members.find((m) => {
+      const memberUserId = typeof m.user === "string" ? m.user : m.user._id;
+      return memberUserId === id;
+    });
+    if (!member) return "Unknown User";
+    return typeof member.user === "string" ? "Unknown User" : member.user.name;
   });
-  if (!member) return "Unknown User";
-  return typeof member.user === "string" ? "Unknown User" : member.user.name;
+}
+
+function openDetail() {
+  router.push(`/tasks/${props.task._id}`);
 }
 
 function handleEdit() {
@@ -111,18 +97,13 @@ async function confirmDeleteTask() {
     // taskStore.error already set
   }
 }
-
-async function handleStatusChange(status: TTaskResponse["status"]) {
-  try {
-    await taskStore.changeStatus(props.task._id, status);
-  } catch {
-    // taskStore.error already set
-  }
-}
 </script>
 
 <template>
-  <Card class="p-3 gap-2">
+  <Card
+    class="p-3 gap-2 cursor-pointer hover:shadow-md transition-shadow"
+    @click="openDetail"
+  >
     <div class="flex justify-between items-start gap-2">
       <div class="min-w-0">
         <h4 class="font-medium text-sm truncate">{{ task.title }}</h4>
@@ -130,94 +111,72 @@ async function handleStatusChange(status: TTaskResponse["status"]) {
           shortTaskId
         }}</span>
       </div>
-      <span class="text-xs text-gray-500 border rounded px-1.5 py-0.5 shrink-0">
-        P{{ task.priority }}
-      </span>
+      <div class="flex items-center gap-1 shrink-0">
+        <Badge variant="outline" class="text-xs">P{{ task.priority }}</Badge>
+        <DropdownMenu v-if="canManage">
+          <DropdownMenuTrigger as-child>
+            <button
+              class="rounded-md p-1 text-muted-foreground hover:bg-accent"
+              aria-label="Task actions"
+              @click.stop
+            >
+              <MoreVerticalIcon class="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" @click.stop>
+            <DropdownMenuItem @click="handleEdit">Edit</DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              @click="deleteDialogOpen = true"
+            >
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
 
-    <p v-if="task.description" class="text-xs text-gray-500">
-      {{ task.description }}
-    </p>
-
-    <div v-if="task.assignees.length" class="flex flex-wrap items-center gap-2">
+    <div
+      v-if="task.assignees.length"
+      class="flex flex-wrap items-center gap-1.5"
+    >
       <div
-        v-for="id in task.assignees"
-        :key="id"
+        v-for="name in assigneeNames()"
+        :key="name"
         class="flex items-center gap-1"
       >
         <Avatar class="size-4">
-          <AvatarFallback class="text-[8px]">
-            {{ assigneeName(id)[0] }}
-          </AvatarFallback>
+          <AvatarFallback class="text-[8px]">{{ name[0] }}</AvatarFallback>
         </Avatar>
-        <span class="text-xs text-gray-600">{{ assigneeName(id) }}</span>
+        <span class="text-xs text-muted-foreground">{{ name }}</span>
       </div>
     </div>
 
-    <div class="flex justify-between items-center pt-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger as-child>
-          <Button variant="outline" size="xs">
-            <span
-              class="size-2 rounded-full shrink-0"
-              :style="{ backgroundColor: STATUS_DOT_STYLE[task.status] }"
-            />
-            <span class="font-mono">{{ STATUS_CODES[task.status] }}</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuRadioGroup
-            :model-value="task.status"
-            @update:model-value="
-              (v) => handleStatusChange(v as TTaskResponse['status'])
-            "
-          >
-            <DropdownMenuRadioItem
-              v-for="status in STATUS_OPTIONS"
-              :key="status"
-              :value="status"
-            >
-              <span
-                class="size-2 rounded-full shrink-0"
-                :style="{ backgroundColor: STATUS_DOT_STYLE[status] }"
-              />
-              {{ STATUS_LABELS[status] }}
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div class="flex items-center justify-between pt-1">
+      <Badge variant="outline" class="text-xs">
+        <span
+          class="size-2 rounded-full shrink-0"
+          :style="{ backgroundColor: STATUS_DOT_STYLE[task.status] }"
+        />
+        {{ STATUS_LABELS[task.status] }}
+      </Badge>
 
-      <div v-if="canManage" class="flex gap-2">
-        <button class="text-primary text-xs" @click="handleEdit">Edit</button>
-        <button
-          class="text-destructive text-xs"
-          @click="deleteDialogOpen = true"
+      <div class="flex items-center gap-2.5 text-xs text-muted-foreground">
+        <span
+          v-if="task.dueDate"
+          class="flex items-center gap-1 font-mono text-[10px]"
         >
-          Delete
-        </button>
-      </div>
-    </div>
-
-    <button class="text-xs text-muted-foreground pt-1" @click="toggleExpanded">
-      {{ isExpanded ? "▾" : "▸" }} Details
-    </button>
-
-    <div v-if="isExpanded" class="space-y-3 pt-1 border-t">
-      <div>
-        <h5 class="text-xs font-semibold text-gray-600 mb-1">Attachments</h5>
-        <AttachmentList :task="task" :can-manage="canManage" />
-        <AttachmentUploadForm :task-id="task._id" class="mt-1.5" />
-      </div>
-
-      <div>
-        <h5 class="text-xs font-semibold text-gray-600 mb-1">Comments</h5>
-        <CommentList :task-id="task._id" />
-        <CommentForm :task-id="task._id" />
-      </div>
-
-      <div>
-        <h5 class="text-xs font-semibold text-gray-600 mb-1">Activity</h5>
-        <ActivityFeed :task-id="task._id" />
+          <CalendarIcon class="size-3" />
+          {{ new Date(task.dueDate).toLocaleDateString() }}
+        </span>
+        <span class="flex items-center gap-1">
+          <PaperclipIcon class="size-3" />
+          {{ task.attachmentCount }}
+        </span>
+        <span class="flex items-center gap-1">
+          <MessageSquareIcon class="size-3" />
+          {{ task.commentCount }}
+        </span>
       </div>
     </div>
 

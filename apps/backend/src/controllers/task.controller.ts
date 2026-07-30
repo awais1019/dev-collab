@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import path from "node:path";
 import * as taskService from "../services/task.service.js";
 import { AppError } from "../utils/AppError.js";
+import type { ListTasksQuery } from "@dev-collab/shared";
 
 export async function listProjectTasks(
   req: Request,
@@ -9,12 +10,11 @@ export async function listProjectTasks(
   next: NextFunction,
 ) {
   try {
-    const status = req.query.status as string | undefined;
-    const tasks = await taskService.listProjectTasks(
+    const result = await taskService.listProjectTasks(
       req.params.projectId! as string,
-      status,
+      req.query as unknown as ListTasksQuery,
     );
-    res.status(200).json({ tasks });
+    res.status(200).json(result);
   } catch (err) {
     next(err);
   }
@@ -30,6 +30,7 @@ export async function createTask(
       req.params.projectId! as string,
       req.team!,
       req.body,
+      req.user!.userId,
     );
     res.status(201).json({ task });
   } catch (err) {
