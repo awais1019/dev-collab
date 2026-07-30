@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { createCommentSchema } from "@dev-collab/shared";
 import { useCommentStore } from "../stores/comment.store.js";
+import { Button } from "./ui/button";
 
 const props = defineProps<{
   taskId: string;
@@ -46,19 +47,12 @@ async function handleSubmit() {
       :disabled="isSubmitting"
     />
 
-    <p v-if="validationError" class="text-red-500 text-xs">
+    <p v-if="validationError" class="text-destructive text-xs">
       {{ validationError }}
     </p>
-    <p v-if="commentStore.errorByTask[taskId]" class="text-red-500 text-xs">
-      {{ commentStore.errorByTask[taskId] }}
-    </p>
 
-    <button
-      type="submit"
-      class="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-50"
-      :disabled="isSubmitting"
-    >
+    <Button type="submit" size="xs" :disabled="isSubmitting">
       {{ isSubmitting ? "Posting..." : "Post" }}
-    </button>
+    </Button>
   </form>
 </template>

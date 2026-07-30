@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type { TNotificationResponse } from "@dev-collab/shared";
 import {
   fetchNotificationsRequest,
@@ -23,7 +24,10 @@ export const useNotificationStore = defineStore("notification", () => {
       notifications.value = page;
       unreadCount.value = page.filter((n) => !n.read).length;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to load notifications";
+      const message =
+        err.response?.data?.error ?? "Failed to load notifications";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -43,8 +47,10 @@ export const useNotificationStore = defineStore("notification", () => {
       // roll back
       notification.read = false;
       unreadCount.value += 1;
-      error.value =
+      const message =
         err.response?.data?.error ?? "Failed to mark notification as read";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -68,8 +74,10 @@ export const useNotificationStore = defineStore("notification", () => {
         if (unreadSet.has(n._id)) n.read = false;
       }
       unreadCount.value = previouslyUnreadIds.length;
-      error.value =
+      const message =
         err.response?.data?.error ?? "Failed to mark all notifications as read";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }

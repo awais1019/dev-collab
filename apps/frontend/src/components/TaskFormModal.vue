@@ -4,6 +4,17 @@ import { createTaskSchema, updateTaskSchema } from "@dev-collab/shared";
 import type { TTaskResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
 
 const props = defineProps<{
   projectId: string;
@@ -15,6 +26,10 @@ const emit = defineEmits<{
   saved: [taskId: string];
 }>();
 
+function handleOpenChange(open: boolean) {
+  if (!open) emit("close");
+}
+
 const teamStore = useTeamStore();
 const taskStore = useTaskStore();
 const isEditMode = computed(() => !!props.task);
@@ -22,6 +37,16 @@ const isEditMode = computed(() => !!props.task);
 const title = ref(props.task?.title ?? "");
 const description = ref(props.task?.description ?? "");
 const priority = ref(props.task?.priority ?? 3);
+// bridges the numeric priority ref to the Select's string model value —
+// the underlying `priority` ref (used by the Zod schema/API payload) stays
+// a number throughout.
+const priorityOptions = [1, 2, 3, 4, 5] as const;
+const prioritySelectValue = computed({
+  get: () => String(priority.value),
+  set: (v) => {
+    priority.value = Number(v);
+  },
+});
 const dueDate = ref(props.task?.dueDate ? props.task.dueDate.slice(0, 10) : "");
 const assignees = ref<string[]>(props.task?.assignees ?? []);
 const validationError = ref<string | null>(null);
@@ -117,25 +142,22 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div class="bg-white rounded-lg p-6 w-full max-w-sm">
-      <h2 class="text-lg font-semibold mb-4">
-        {{ isEditMode ? "Edit Task" : "Create Task" }}
-      </h2>
+  <Dialog :open="true" @update:open="handleOpenChange">
+    <DialogContent class="sm:max-w-sm">
+      <DialogHeader>
+        <DialogTitle>
+          {{ isEditMode ? "Edit Task" : "Create Task" }}
+        </DialogTitle>
+      </DialogHeader>
 
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <div>
-          <label class="block text-sm mb-1">Title</label>
-          <input
-            v-model="title"
-            type="text"
-            class="w-full border rounded px-3 py-2"
-            :disabled="isSubmitting"
-          />
+          <Label class="mb-1">Title</Label>
+          <Input v-model="title" type="text" :disabled="isSubmitting" />
         </div>
 
         <div>
-          <label class="block text-sm mb-1">Description</label>
+          <Label class="mb-1">Description</Label>
           <textarea
             v-model="description"
             rows="3"
@@ -146,30 +168,30 @@ async function handleSubmit() {
 
         <div class="flex gap-3">
           <div class="flex-1">
-            <label class="block text-sm mb-1">Priority</label>
-            <select
-              v-model.number="priority"
-              class="w-full border rounded px-3 py-2"
-              :disabled="isSubmitting"
-            >
-              <option v-for="p in [1, 2, 3, 4, 5]" :key="p" :value="p">
-                P{{ p }}
-              </option>
-            </select>
+            <Label class="mb-1">Priority</Label>
+            <Select v-model="prioritySelectValue" :disabled="isSubmitting">
+              <SelectTrigger class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="p in priorityOptions"
+                  :key="p"
+                  :value="String(p)"
+                >
+                  P{{ p }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div class="flex-1">
-            <label class="block text-sm mb-1">Due date</label>
-            <input
-              v-model="dueDate"
-              type="date"
-              class="w-full border rounded px-3 py-2"
-              :disabled="isSubmitting"
-            />
+            <Label class="mb-1">Due date</Label>
+            <Input v-model="dueDate" type="date" :disabled="isSubmitting" />
           </div>
         </div>
 
         <div>
-          <label class="block text-sm mb-1">Assignees</label>
+          <Label class="mb-1">Assignees</Label>
           <div
             class="space-y-1 max-h-32 overflow-y-auto border rounded px-3 py-2"
           >
@@ -195,28 +217,21 @@ async function handleSubmit() {
         <p v-if="validationError" class="text-red-500 text-sm">
           {{ validationError }}
         </p>
-        <p v-if="taskStore.error" class="text-red-500 text-sm">
-          {{ taskStore.error }}
-        </p>
 
         <div class="flex justify-end gap-2">
-          <button
+          <Button
             type="button"
-            class="px-4 py-2 text-sm border rounded"
+            variant="outline"
             @click="emit('close')"
             :disabled="isSubmitting"
           >
             Cancel
-          </button>
-          <button
-            type="submit"
-            class="px-4 py-2 text-sm bg-blue-600 text-white rounded disabled:opacity-50"
-            :disabled="isSubmitting"
-          >
+          </Button>
+          <Button type="submit" :disabled="isSubmitting">
             {{ isSubmitting ? "Saving..." : isEditMode ? "Save" : "Create" }}
-          </button>
+          </Button>
         </div>
       </form>
-    </div>
-  </div>
+    </DialogContent>
+  </Dialog>
 </template>

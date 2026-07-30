@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import { toast } from "vue-sonner";
 import type { TAdminTeamResponse } from "@dev-collab/shared";
 import { fetchAdminTeamsRequest } from "../services/admin.service.js";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
+import { Skeleton } from "../components/ui/skeleton";
+import { Button } from "../components/ui/button";
+import PageHeader from "../components/PageHeader.vue";
 
 // read-only oversight — no action column, no mutating team endpoint is
 // ever called from here. Team management stays owner-only (Day 5 rules).
@@ -18,7 +30,9 @@ async function loadTeams() {
     teams.value = res.teams;
     nextCursor.value = res.nextCursor;
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to load teams";
+    const message = err.response?.data?.error ?? "Failed to load teams";
+    error.value = message;
+    toast.error(message);
   } finally {
     loading.value = false;
   }
@@ -33,7 +47,9 @@ async function loadMore() {
     teams.value = [...teams.value, ...res.teams];
     nextCursor.value = res.nextCursor;
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to load more teams";
+    const message = err.response?.data?.error ?? "Failed to load more teams";
+    error.value = message;
+    toast.error(message);
   } finally {
     loading.value = false;
   }
@@ -43,47 +59,46 @@ onMounted(loadTeams);
 </script>
 
 <template>
-  <div class="p-6 max-w-3xl mx-auto space-y-4">
-    <h1 class="text-xl font-semibold">Teams</h1>
+  <div class="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
+    <PageHeader title="Teams" />
 
-    <p v-if="loading && teams.length === 0" class="text-gray-500">
-      Loading teams...
-    </p>
-    <p v-else-if="error" class="text-red-500">{{ error }}</p>
+    <div v-if="loading && teams.length === 0" class="space-y-2">
+      <Skeleton v-for="i in 5" :key="i" class="h-10 w-full" />
+    </div>
     <p v-else-if="teams.length === 0" class="text-gray-500">No teams.</p>
 
-    <table v-else class="w-full text-sm border-collapse">
-      <thead>
-        <tr class="text-left text-gray-500 border-b">
-          <th class="py-1.5 pr-2 font-medium">Name</th>
-          <th class="py-1.5 pr-2 font-medium">Owner</th>
-          <th class="py-1.5 pr-2 font-medium">Members</th>
-          <th class="py-1.5 font-medium">Created</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="team in teams"
-          :key="team._id"
-          class="border-b last:border-0"
-        >
-          <td class="py-1.5 pr-2">{{ team.name }}</td>
-          <td class="py-1.5 pr-2">{{ team.ownerName }}</td>
-          <td class="py-1.5 pr-2">{{ team.memberCount }}</td>
-          <td class="py-1.5">
-            {{ new Date(team.createdAt).toLocaleDateString() }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Owner</TableHead>
+            <TableHead>Members</TableHead>
+            <TableHead>Created</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="team in teams" :key="team._id">
+            <TableCell>{{ team.name }}</TableCell>
+            <TableCell>{{ team.ownerName }}</TableCell>
+            <TableCell>{{ team.memberCount }}</TableCell>
+            <TableCell class="font-mono text-xs">
+              {{ new Date(team.createdAt).toLocaleDateString() }}
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
 
-    <button
+    <Button
       v-if="nextCursor"
-      class="text-xs text-blue-600"
+      variant="link"
+      size="sm"
+      class="h-auto p-0"
       :disabled="loading"
       @click="loadMore"
     >
       {{ loading ? "Loading..." : "Load more" }}
-    </button>
+    </Button>
   </div>
 </template>

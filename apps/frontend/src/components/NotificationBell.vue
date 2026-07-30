@@ -38,7 +38,7 @@ onUnmounted(() => {
       🔔
       <span
         v-if="notificationStore.unreadCount > 0"
-        class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] leading-none rounded-full px-1.5 py-0.5"
+        class="absolute -top-1 -right-1 bg-destructive text-white text-[10px] leading-none rounded-full px-1.5 py-0.5"
       >
         {{ notificationStore.unreadCount }}
       </span>
@@ -46,7 +46,7 @@ onUnmounted(() => {
 
     <div
       v-if="isOpen"
-      class="absolute right-0 mt-2 bg-white border rounded-lg shadow-lg z-50"
+      class="absolute right-0 mt-2 bg-popover border rounded-lg shadow-lg z-50"
     >
       <NotificationList @close="isOpen = false" />
     </div>

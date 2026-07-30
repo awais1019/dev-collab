@@ -4,6 +4,8 @@ import type { TTaskResponse } from "@dev-collab/shared";
 import { useTaskStore } from "../stores/task.store.js";
 import TaskCard from "./TaskCard.vue";
 import TaskFormModal from "./TaskFormModal.vue";
+import { Skeleton } from "./ui/skeleton";
+import { Button } from "./ui/button";
 
 const props = defineProps<{
   projectId: string;
@@ -50,18 +52,20 @@ function closeModal() {
   <div>
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-lg font-semibold">Tasks</h2>
-      <button
-        class="bg-blue-600 text-white px-4 py-2 rounded text-sm"
-        @click="openCreateModal"
-      >
-        + New Task
-      </button>
+      <Button size="sm" @click="openCreateModal">+ New Task</Button>
     </div>
 
-    <p v-if="taskStore.loading" class="text-gray-500">Loading tasks...</p>
-    <p v-else-if="taskStore.error" class="text-red-500">
-      {{ taskStore.error }}
-    </p>
+    <div v-if="taskStore.loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div
+        v-for="col in 3"
+        :key="col"
+        class="bg-gray-50 rounded-lg p-3 space-y-2"
+      >
+        <Skeleton class="h-4 w-20 mb-3" />
+        <Skeleton class="h-16 w-full rounded" />
+        <Skeleton class="h-16 w-full rounded" />
+      </div>
+    </div>
     <p v-else-if="!hasTasks" class="text-gray-500">
       No tasks yet. Create one to get started.
     </p>

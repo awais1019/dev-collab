@@ -5,6 +5,8 @@ import { useProjectStore } from "../stores/project.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useTaskStore } from "../stores/task.store.js";
 import TaskBoard from "../components/TaskBoard.vue";
+import { Skeleton } from "../components/ui/skeleton";
+import PageHeader from "../components/PageHeader.vue";
 
 const route = useRoute();
 const projectStore = useProjectStore();
@@ -32,24 +34,22 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-6 max-w-3xl mx-auto">
-    <p v-if="projectStore.loading" class="text-gray-500">Loading project...</p>
-    <p v-else-if="projectStore.error" class="text-red-500">
-      {{ projectStore.error }}
-    </p>
+  <div class="p-4 sm:p-6 max-w-3xl mx-auto">
+    <div v-if="projectStore.loading" class="space-y-3">
+      <Skeleton class="h-6 w-48" />
+      <Skeleton class="h-4 w-full max-w-md" />
+      <Skeleton class="h-4 w-2/3 max-w-md" />
+    </div>
 
     <div v-else-if="projectStore.currentProject">
-      <div class="flex justify-between items-start mb-2">
-        <h1 class="text-xl font-semibold">
-          {{ projectStore.currentProject.title }}
-        </h1>
+      <PageHeader :title="projectStore.currentProject.title">
         <span
           v-if="projectStore.currentProject.status === 'archived'"
           class="text-xs text-gray-500 border rounded px-1.5 py-0.5"
         >
           archived
         </span>
-      </div>
+      </PageHeader>
 
       <p
         v-if="projectStore.currentProject.description"

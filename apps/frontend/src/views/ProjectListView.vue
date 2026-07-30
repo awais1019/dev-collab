@@ -6,6 +6,9 @@ import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import ProjectCard from "../components/ProjectCard.vue";
 import ProjectFormModal from "../components/ProjectFormModal.vue";
+import { Skeleton } from "../components/ui/skeleton";
+import { Button } from "../components/ui/button";
+import PageHeader from "../components/PageHeader.vue";
 
 const route = useRoute();
 const teamStore = useTeamStore();
@@ -55,26 +58,18 @@ async function handleToggleArchived() {
 </script>
 
 <template>
-  <div class="p-6 max-w-3xl mx-auto">
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-xl font-semibold">Projects</h1>
-      <div class="flex items-center gap-4">
-        <label class="flex items-center gap-2 text-sm text-gray-600">
-          <input
-            type="checkbox"
-            :checked="showArchived"
-            @change="handleToggleArchived"
-          />
-          Show archived
-        </label>
-        <button
-          class="bg-blue-600 text-white px-4 py-2 rounded text-sm"
-          @click="openCreateModal"
-        >
-          + New Project
-        </button>
-      </div>
-    </div>
+  <div class="p-4 sm:p-6 max-w-3xl mx-auto">
+    <PageHeader title="Projects">
+      <label class="flex items-center gap-2 text-sm text-gray-600">
+        <input
+          type="checkbox"
+          :checked="showArchived"
+          @change="handleToggleArchived"
+        />
+        Show archived
+      </label>
+      <Button size="sm" @click="openCreateModal">+ New Project</Button>
+    </PageHeader>
 
     <p
       v-if="!teamStore.currentTeam && !teamStore.loading"
@@ -82,18 +77,12 @@ async function handleToggleArchived() {
     >
       No team selected.
     </p>
-    <p
+    <div
       v-else-if="teamStore.loading || projectStore.loading"
-      class="text-gray-500"
+      class="grid gap-3"
     >
-      Loading projects...
-    </p>
-    <p v-else-if="teamStore.error" class="text-red-500">
-      {{ teamStore.error }}
-    </p>
-    <p v-else-if="projectStore.error" class="text-red-500">
-      {{ projectStore.error }}
-    </p>
+      <Skeleton v-for="i in 3" :key="i" class="h-20 w-full rounded-lg" />
+    </div>
     <p v-else-if="projectStore.projects.length === 0" class="text-gray-500">
       No projects yet. Create one to get started.
     </p>

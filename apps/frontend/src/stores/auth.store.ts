@@ -1,5 +1,6 @@
 import { ref, computed, type ComputedRef, type Ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type {
   TAuthUser,
   CreateUserInput,
@@ -43,8 +44,11 @@ export const useAuthStore = defineStore("auth", () => {
       const res = await registerRequest(input);
       user.value = res.user;
       accessToken.value = res.accessToken;
+      toast.success("Account created");
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Registration failed";
+      const message = err.response?.data?.error ?? "Registration failed";
+      error.value = message;
+      toast.error(message);
       throw err;
     } finally {
       isLoading.value = false;
@@ -58,8 +62,11 @@ export const useAuthStore = defineStore("auth", () => {
       const res = await loginRequest(input);
       user.value = res.user;
       accessToken.value = res.accessToken;
+      toast.success("Logged in");
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Login failed";
+      const message = err.response?.data?.error ?? "Login failed";
+      error.value = message;
+      toast.error(message);
       throw err;
     } finally {
       isLoading.value = false;
@@ -72,6 +79,7 @@ export const useAuthStore = defineStore("auth", () => {
     } finally {
       user.value = null;
       accessToken.value = null;
+      toast.success("Logged out");
     }
   }
 
@@ -93,8 +101,11 @@ export const useAuthStore = defineStore("auth", () => {
     error.value = null;
     try {
       user.value = await updateAvatarRequest(file);
+      toast.success("Avatar updated");
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to update avatar";
+      const message = err.response?.data?.error ?? "Failed to update avatar";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }

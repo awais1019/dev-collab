@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type {
   TTaskResponse,
   CreateTaskInput,
@@ -37,7 +38,9 @@ export const useTaskStore = defineStore("task", () => {
         statusFilter.value ?? undefined,
       );
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to load tasks";
+      const message = err.response?.data?.error ?? "Failed to load tasks";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -49,7 +52,9 @@ export const useTaskStore = defineStore("task", () => {
     try {
       currentTask.value = await fetchTaskByIdRequest(id);
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to load task";
+      const message = err.response?.data?.error ?? "Failed to load task";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -60,9 +65,12 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const task = await createTaskRequest(projectId, input);
       tasks.value.push(task);
+      toast.success("Task created");
       return task;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to create task";
+      const message = err.response?.data?.error ?? "Failed to create task";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -78,9 +86,12 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const updated = await updateTaskRequest(id, input);
       replaceInState(updated);
+      toast.success("Task updated");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to update task";
+      const message = err.response?.data?.error ?? "Failed to update task";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -90,9 +101,13 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const updated = await changeStatusRequest(id, status);
       replaceInState(updated);
+      toast.success("Task status updated");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to change task status";
+      const message =
+        err.response?.data?.error ?? "Failed to change task status";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -102,10 +117,13 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const updated = await changeAssigneesRequest(id, assigneeIds);
       replaceInState(updated);
+      toast.success("Task assignees updated");
       return updated;
     } catch (err: any) {
-      error.value =
+      const message =
         err.response?.data?.error ?? "Failed to change task assignees";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -116,8 +134,11 @@ export const useTaskStore = defineStore("task", () => {
       await deleteTaskRequest(id);
       tasks.value = tasks.value.filter((t) => t._id !== id);
       if (currentTask.value?._id === id) currentTask.value = null;
+      toast.success("Task deleted");
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to delete task";
+      const message = err.response?.data?.error ?? "Failed to delete task";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -127,9 +148,13 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const updated = await uploadAttachmentRequest(taskId, file);
       replaceInState(updated);
+      toast.success("Attachment uploaded");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to upload attachment";
+      const message =
+        err.response?.data?.error ?? "Failed to upload attachment";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -139,9 +164,13 @@ export const useTaskStore = defineStore("task", () => {
     try {
       const updated = await deleteAttachmentRequest(taskId, attachmentId);
       replaceInState(updated);
+      toast.success("Attachment deleted");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to delete attachment";
+      const message =
+        err.response?.data?.error ?? "Failed to delete attachment";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -161,8 +190,10 @@ export const useTaskStore = defineStore("task", () => {
       a.click();
       URL.revokeObjectURL(blobUrl);
     } catch (err: any) {
-      error.value =
+      const message =
         err.response?.data?.error ?? "Failed to download attachment";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }

@@ -84,7 +84,7 @@ async function handleClick() {
   >
     <div class="flex justify-between items-start gap-2">
       <p class="text-sm">{{ message }}</p>
-      <span class="text-xs text-gray-400 shrink-0 font-normal">
+      <span class="text-xs text-gray-400 shrink-0 font-mono">
         {{ relativeTime(notification.createdAt) }}
       </span>
     </div>

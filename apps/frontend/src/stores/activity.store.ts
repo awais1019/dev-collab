@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type { TActivityLogResponse } from "@dev-collab/shared";
 import { fetchTaskActivityRequest } from "../services/activity.service.js";
 
@@ -21,8 +22,9 @@ export const useActivityStore = defineStore("activity", () => {
       activitiesByTask.value[taskId] = activities;
       nextCursorByTask.value[taskId] = nextCursor;
     } catch (err: any) {
-      errorByTask.value[taskId] =
-        err.response?.data?.error ?? "Failed to load activity";
+      const message = err.response?.data?.error ?? "Failed to load activity";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
     } finally {
       loadingByTask.value[taskId] = false;
     }
@@ -45,8 +47,10 @@ export const useActivityStore = defineStore("activity", () => {
       ];
       nextCursorByTask.value[taskId] = nextCursor;
     } catch (err: any) {
-      errorByTask.value[taskId] =
+      const message =
         err.response?.data?.error ?? "Failed to load more activity";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
     } finally {
       loadingByTask.value[taskId] = false;
     }

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import type { TProjectResponse } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
+import ConfirmDialog from "./ConfirmDialog.vue";
+import { Card } from "./ui/card";
+import { Badge } from "./ui/badge";
 
 const props = defineProps<{
   project: TProjectResponse;
@@ -37,11 +40,10 @@ function handleEdit() {
   emit("edit", props.project);
 }
 
-async function handleArchive() {
-  if (
-    !confirm("Archive this project? It will be hidden from the default list.")
-  )
-    return;
+const archiveDialogOpen = ref(false);
+
+async function confirmArchive() {
+  archiveDialogOpen.value = false;
   try {
     await projectStore.archiveProject(props.project._id);
     emit("changed");
@@ -52,20 +54,21 @@ async function handleArchive() {
 </script>
 
 <template>
-  <div
-    class="border rounded-lg p-4 cursor-pointer hover:bg-gray-50 transition"
+  <Card
+    class="p-4 cursor-pointer hover:bg-gray-50 transition"
     @click="openProject"
   >
     <div class="flex justify-between items-start">
       <div>
         <h3 class="font-semibold">
           {{ project.title }}
-          <span
+          <Badge
             v-if="project.status === 'archived'"
-            class="text-xs text-gray-500 border rounded px-1.5 py-0.5 ml-2 align-middle"
+            variant="secondary"
+            class="ml-2 align-middle"
           >
             archived
-          </span>
+          </Badge>
         </h3>
         <p v-if="project.description" class="text-sm text-gray-500">
           {{ project.description }}
@@ -73,15 +76,22 @@ async function handleArchive() {
       </div>
 
       <div v-if="canManage" class="flex gap-2 shrink-0" @click.stop>
-        <button class="text-blue-600 text-sm" @click="handleEdit">Edit</button>
+        <button class="text-primary text-sm" @click="handleEdit">Edit</button>
         <button
           v-if="project.status === 'active'"
-          class="text-red-500 text-sm"
-          @click="handleArchive"
+          class="text-destructive text-sm"
+          @click="archiveDialogOpen = true"
         >
           Archive
         </button>
       </div>
     </div>
-  </div>
+
+    <ConfirmDialog
+      v-model:open="archiveDialogOpen"
+      description="Archive this project? It will be hidden from the default list."
+      confirm-text="Archive"
+      @confirm="confirmArchive"
+    />
+  </Card>
 </template>

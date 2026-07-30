@@ -7,3 +7,4 @@ allowBuilds:
   mongodb-memory-server: true
   msgpackr-extract: false
   unrs-resolver: true
+  vue-demi: true

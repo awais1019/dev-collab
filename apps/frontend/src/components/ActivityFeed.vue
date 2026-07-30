@@ -2,6 +2,8 @@
 import { computed, onMounted } from "vue";
 import type { TActivityLogResponse } from "@dev-collab/shared";
 import { useActivityStore } from "../stores/activity.store.js";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Skeleton } from "./ui/skeleton";
 
 const props = defineProps<{
   taskId: string;
@@ -21,7 +23,6 @@ const activities = computed(
 const loading = computed(
   () => activityStore.loadingByTask[props.taskId] ?? false,
 );
-const error = computed(() => activityStore.errorByTask[props.taskId] ?? null);
 const hasMore = computed(() => !!activityStore.nextCursorByTask[props.taskId]);
 
 function loadMore() {
@@ -85,10 +86,12 @@ function relativeTime(iso: string): string {
 
 <template>
   <div class="space-y-2">
-    <p v-if="loading && activities.length === 0" class="text-xs text-gray-500">
-      Loading activity...
-    </p>
-    <p v-else-if="error" class="text-xs text-red-500">{{ error }}</p>
+    <div v-if="loading && activities.length === 0" class="space-y-2">
+      <div v-for="i in 2" :key="i" class="flex items-center gap-1.5">
+        <Skeleton class="size-4 rounded-full shrink-0" />
+        <Skeleton class="h-3 w-full max-w-[16rem]" />
+      </div>
+    </div>
     <p v-else-if="activities.length === 0" class="text-xs text-gray-500">
       No activity yet.
     </p>
@@ -100,11 +103,18 @@ function relativeTime(iso: string): string {
         class="border rounded px-2 py-1.5"
       >
         <div class="flex justify-between items-start gap-2">
-          <span class="text-xs text-gray-700">
-            <span class="font-medium">{{ entry.actorName }}</span>
-            {{ " " }}{{ formatActivity(entry) }}
-          </span>
-          <span class="text-xs text-gray-400 shrink-0">{{
+          <div class="flex items-start gap-1.5">
+            <Avatar class="size-4 mt-0.5">
+              <AvatarFallback class="text-[8px]">
+                {{ entry.actorName[0] }}
+              </AvatarFallback>
+            </Avatar>
+            <span class="text-xs text-gray-700">
+              <span class="font-medium">{{ entry.actorName }}</span>
+              {{ " " }}{{ formatActivity(entry) }}
+            </span>
+          </div>
+          <span class="text-xs text-gray-400 font-mono shrink-0">{{
             relativeTime(entry.createdAt)
           }}</span>
         </div>
@@ -113,7 +123,7 @@ function relativeTime(iso: string): string {
 
     <button
       v-if="hasMore"
-      class="text-xs text-blue-600"
+      class="text-xs text-primary"
       :disabled="loading"
       @click="loadMore"
     >
