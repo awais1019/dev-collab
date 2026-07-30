@@ -1,6 +1,11 @@
-import { ref, computed } from 'vue';
-import { defineStore } from 'pinia';
-import type { TTeamResponse, CreateTeamInput, UpdateTeamInput } from '@dev-collab/shared';
+import { ref, computed } from "vue";
+import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
+import type {
+  TTeamResponse,
+  CreateTeamInput,
+  UpdateTeamInput,
+} from "@dev-collab/shared";
 import {
   fetchTeamsRequest,
   fetchTeamByIdRequest,
@@ -9,10 +14,10 @@ import {
   deleteTeamRequest,
   addMemberRequest,
   removeMemberRequest,
-} from '../services/team.service.js';
-import { useAuthStore } from './auth.store.js';
+} from "../services/team.service.js";
+import { useAuthStore } from "./auth.store.js";
 
-export const useTeamStore = defineStore('team', () => {
+export const useTeamStore = defineStore("team", () => {
   const teams = ref<TTeamResponse[]>([]);
   const currentTeam = ref<TTeamResponse | null>(null);
   const loading = ref(false);
@@ -23,7 +28,7 @@ export const useTeamStore = defineStore('team', () => {
     if (!currentTeam.value || !authStore.user) return null;
 
     const membership = currentTeam.value.members.find((m) => {
-      const memberUserId = typeof m.user === 'string' ? m.user : m.user._id;
+      const memberUserId = typeof m.user === "string" ? m.user : m.user._id;
       return memberUserId === authStore.user!.id;
     });
 
@@ -36,7 +41,9 @@ export const useTeamStore = defineStore('team', () => {
     try {
       teams.value = await fetchTeamsRequest();
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to load teams';
+      const message = err.response?.data?.error ?? "Failed to load teams";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -48,7 +55,9 @@ export const useTeamStore = defineStore('team', () => {
     try {
       currentTeam.value = await fetchTeamByIdRequest(id);
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to load team';
+      const message = err.response?.data?.error ?? "Failed to load team";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -59,9 +68,12 @@ export const useTeamStore = defineStore('team', () => {
     try {
       const team = await createTeamRequest(input);
       teams.value.push(team);
+      toast.success("Team created");
       return team;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to create team';
+      const message = err.response?.data?.error ?? "Failed to create team";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -73,9 +85,12 @@ export const useTeamStore = defineStore('team', () => {
       const index = teams.value.findIndex((t) => t._id === id);
       if (index !== -1) teams.value[index] = updated;
       if (currentTeam.value?._id === id) currentTeam.value = updated;
+      toast.success("Team updated");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to update team';
+      const message = err.response?.data?.error ?? "Failed to update team";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -86,8 +101,11 @@ export const useTeamStore = defineStore('team', () => {
       await deleteTeamRequest(id);
       teams.value = teams.value.filter((t) => t._id !== id);
       if (currentTeam.value?._id === id) currentTeam.value = null;
+      toast.success("Team deleted");
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to delete team';
+      const message = err.response?.data?.error ?? "Failed to delete team";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -97,9 +115,12 @@ export const useTeamStore = defineStore('team', () => {
     try {
       const updated = await addMemberRequest(teamId, { email });
       if (currentTeam.value?._id === teamId) currentTeam.value = updated;
+      toast.success("Member added");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to add member';
+      const message = err.response?.data?.error ?? "Failed to add member";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -109,9 +130,12 @@ export const useTeamStore = defineStore('team', () => {
     try {
       const updated = await removeMemberRequest(teamId, userId);
       if (currentTeam.value?._id === teamId) currentTeam.value = updated;
+      toast.success("Member removed");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? 'Failed to remove member';
+      const message = err.response?.data?.error ?? "Failed to remove member";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }

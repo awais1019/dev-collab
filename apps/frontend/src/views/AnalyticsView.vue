@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import { toast } from "vue-sonner";
 import type { TAnalyticsResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { fetchTeamAnalyticsRequest } from "../services/analytics.service.js";
 import StatusBreakdownChart from "../components/StatusBreakdownChart.vue";
 import WeeklyCompletionChart from "../components/WeeklyCompletionChart.vue";
 import ProjectBreakdownTable from "../components/ProjectBreakdownTable.vue";
+import { Card } from "../components/ui/card";
+import { Skeleton } from "../components/ui/skeleton";
+import PageHeader from "../components/PageHeader.vue";
 
 const route = useRoute();
 const teamStore = useTeamStore();
@@ -26,7 +30,9 @@ async function loadAnalytics() {
   try {
     analytics.value = await fetchTeamAnalyticsRequest(teamId);
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to load analytics";
+    const message = err.response?.data?.error ?? "Failed to load analytics";
+    error.value = message;
+    toast.error(message);
   } finally {
     loading.value = false;
   }
@@ -45,8 +51,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-6 max-w-4xl mx-auto space-y-6">
-    <h1 class="text-xl font-semibold">Analytics</h1>
+  <div class="p-4 sm:p-6 max-w-4xl mx-auto space-y-6">
+    <PageHeader title="Analytics" />
 
     <p
       v-if="!teamStore.currentTeam && !teamStore.loading"
@@ -54,29 +60,36 @@ onMounted(async () => {
     >
       No team selected.
     </p>
-    <p v-else-if="teamStore.loading || loading" class="text-gray-500">
-      Loading analytics...
-    </p>
-    <p v-else-if="teamStore.error" class="text-red-500">
-      {{ teamStore.error }}
-    </p>
-    <p v-else-if="error" class="text-red-500">{{ error }}</p>
+    <div v-else-if="teamStore.loading || loading" class="space-y-6">
+      <Card class="p-4 space-y-2">
+        <Skeleton class="h-3 w-24" />
+        <Skeleton class="h-7 w-12" />
+      </Card>
+      <div class="grid gap-6 sm:grid-cols-2">
+        <Card class="p-4">
+          <Skeleton class="h-64 w-full" />
+        </Card>
+        <Card class="p-4">
+          <Skeleton class="h-64 w-full" />
+        </Card>
+      </div>
+    </div>
 
     <div v-else-if="analytics" class="space-y-6">
-      <div class="border rounded-lg p-4 bg-white">
+      <Card class="p-4">
         <p class="text-xs text-gray-500 mb-1">Overdue tasks</p>
         <p class="text-2xl font-semibold">{{ analytics.overdueCount }}</p>
-      </div>
+      </Card>
 
       <div class="grid gap-6 sm:grid-cols-2">
-        <div class="border rounded-lg p-4 bg-white">
+        <Card class="p-4">
           <h2 class="text-sm font-semibold text-gray-600 mb-3">
             Tasks by status
           </h2>
           <StatusBreakdownChart :status-counts="analytics.taskCountByStatus" />
-        </div>
+        </Card>
 
-        <div class="border rounded-lg p-4 bg-white">
+        <Card class="p-4">
           <h2 class="text-sm font-semibold text-gray-600 mb-3">
             Tasks by priority
           </h2>
@@ -90,22 +103,22 @@ onMounted(async () => {
               <span class="font-medium">{{ p.count }}</span>
             </li>
           </ul>
-        </div>
+        </Card>
       </div>
 
-      <div class="border rounded-lg p-4 bg-white">
+      <Card class="p-4">
         <h2 class="text-sm font-semibold text-gray-600 mb-3">
           Tasks completed per week (last 8 weeks)
         </h2>
         <WeeklyCompletionChart :weeks="analytics.completedPerWeek" />
-      </div>
+      </Card>
 
-      <div class="border rounded-lg p-4 bg-white">
+      <Card class="p-4">
         <h2 class="text-sm font-semibold text-gray-600 mb-3">
           Per-project breakdown
         </h2>
         <ProjectBreakdownTable :projects="analytics.projectBreakdown" />
-      </div>
+      </Card>
     </div>
   </div>
 </template>

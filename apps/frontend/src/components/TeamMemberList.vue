@@ -4,6 +4,11 @@ import { addMemberSchema } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
 import type { TTeamMemberResponse, TTeamResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
+import ConfirmDialog from "./ConfirmDialog.vue";
+import { Badge } from "./ui/badge";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
 const props = defineProps<{
   team: TTeamResponse;
@@ -42,8 +47,16 @@ async function handleAddMember() {
   }
 }
 
-async function handleRemoveMember(userId: string) {
-  if (!confirm("Remove this member from the team?")) return;
+const pendingRemoveUserId = ref<string | null>(null);
+
+function requestRemoveMember(userId: string) {
+  pendingRemoveUserId.value = userId;
+}
+
+async function confirmRemoveMember() {
+  const userId = pendingRemoveUserId.value;
+  pendingRemoveUserId.value = null;
+  if (!userId) return;
   try {
     await teamStore.removeMember(props.team._id, userId);
   } catch {
@@ -53,7 +66,9 @@ async function handleRemoveMember(userId: string) {
 
 function memberDisplayName(member: TTeamMemberResponse) {
   // return typeof member.user === "string" ? member.user : member.user.name;
-  return member.user && typeof member.user !== "string" ? member.user.name : "Unknown User";
+  return member.user && typeof member.user !== "string"
+    ? member.user.name
+    : "Unknown User";
 }
 
 function memberUserId(member: TTeamResponse["members"][number]) {
@@ -71,14 +86,21 @@ function memberUserId(member: TTeamResponse["members"][number]) {
         :key="member._id"
         class="flex justify-between items-center border rounded px-3 py-2"
       >
-        <div>
+        <div class="flex items-center gap-2">
+          <Avatar class="size-6">
+            <AvatarFallback class="text-xs">
+              {{ memberDisplayName(member)[0] }}
+            </AvatarFallback>
+          </Avatar>
           <span>{{ memberDisplayName(member) }}</span>
-          <span class="text-xs text-gray-500 ml-2">{{ member.role }}</span>
+          <Badge :variant="member.role === 'admin' ? 'default' : 'secondary'">
+            {{ member.role }}
+          </Badge>
         </div>
         <button
           v-if="isAdmin && memberUserId(member) !== authStore.user?.id"
-          class="text-red-500 text-sm"
-          @click="handleRemoveMember(memberUserId(member))"
+          class="text-destructive text-sm"
+          @click="requestRemoveMember(memberUserId(member))"
         >
           Remove
         </button>
@@ -86,27 +108,26 @@ function memberUserId(member: TTeamResponse["members"][number]) {
     </ul>
 
     <form v-if="isAdmin" @submit.prevent="handleAddMember" class="flex gap-2">
-      <input
+      <Input
         v-model="newMemberEmail"
         type="email"
         placeholder="member@example.com"
-        class="flex-1 border rounded px-3 py-2 text-sm"
+        class="flex-1"
         :disabled="isSubmitting"
       />
-      <button
-        type="submit"
-        class="bg-blue-600 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-        :disabled="isSubmitting"
-      >
-        Add
-      </button>
+      <Button type="submit" :disabled="isSubmitting">Add</Button>
     </form>
 
-    <p v-if="validationError" class="text-red-500 text-sm mt-2">
+    <p v-if="validationError" class="text-destructive text-sm mt-2">
       {{ validationError }}
     </p>
-    <p v-if="teamStore.error" class="text-red-500 text-sm mt-2">
-      {{ teamStore.error }}
-    </p>
+
+    <ConfirmDialog
+      :open="!!pendingRemoveUserId"
+      description="Remove this member from the team?"
+      confirm-text="Remove"
+      @update:open="(v) => !v && (pendingRemoveUserId = null)"
+      @confirm="confirmRemoveMember"
+    />
   </div>
 </template>

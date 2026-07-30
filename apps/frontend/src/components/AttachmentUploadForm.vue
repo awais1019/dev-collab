@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useTaskStore } from "../stores/task.store.js";
+import { Button } from "./ui/button";
 
 const props = defineProps<{
   taskId: string;
@@ -47,19 +48,12 @@ async function handleSubmit() {
         :disabled="isSubmitting"
         @change="handleFileChange"
       />
-      <button
-        type="submit"
-        class="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-50 shrink-0"
-        :disabled="isSubmitting"
-      >
+      <Button type="submit" size="xs" class="shrink-0" :disabled="isSubmitting">
         {{ isSubmitting ? "Uploading..." : "Upload" }}
-      </button>
+      </Button>
     </form>
-    <p v-if="validationError" class="text-red-500 text-xs mt-1">
+    <p v-if="validationError" class="text-destructive text-xs mt-1">
       {{ validationError }}
-    </p>
-    <p v-if="taskStore.error" class="text-red-500 text-xs mt-1">
-      {{ taskStore.error }}
     </p>
   </div>
 </template>

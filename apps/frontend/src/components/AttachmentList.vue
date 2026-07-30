@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import type { TTaskResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import ConfirmDialog from "./ConfirmDialog.vue";
 
 const props = defineProps<{
   task: TTaskResponse;
@@ -40,8 +42,16 @@ async function handleDownload(attachmentId: string, originalName: string) {
   }
 }
 
-async function handleDelete(attachmentId: string) {
-  if (!confirm("Delete this attachment?")) return;
+const pendingDeleteId = ref<string | null>(null);
+
+function requestDelete(attachmentId: string) {
+  pendingDeleteId.value = attachmentId;
+}
+
+async function confirmDelete() {
+  const attachmentId = pendingDeleteId.value;
+  pendingDeleteId.value = null;
+  if (!attachmentId) return;
   try {
     await taskStore.deleteAttachment(props.task._id, attachmentId);
   } catch {
@@ -59,7 +69,7 @@ async function handleDelete(attachmentId: string) {
     >
       <div class="min-w-0">
         <button
-          class="text-blue-600 truncate block"
+          class="text-primary truncate block"
           @click="handleDownload(attachment._id, attachment.originalName)"
         >
           {{ attachment.originalName }}
@@ -71,12 +81,19 @@ async function handleDelete(attachmentId: string) {
       </div>
       <button
         v-if="canManage"
-        class="text-red-500 shrink-0 ml-2"
-        @click="handleDelete(attachment._id)"
+        class="text-destructive shrink-0 ml-2"
+        @click="requestDelete(attachment._id)"
       >
         Delete
       </button>
     </li>
   </ul>
   <p v-else class="text-xs text-gray-500">No attachments yet.</p>
+
+  <ConfirmDialog
+    :open="!!pendingDeleteId"
+    description="Delete this attachment?"
+    @update:open="(v) => !v && (pendingDeleteId = null)"
+    @confirm="confirmDelete"
+  />
 </template>

@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type { TCommentResponse } from "@dev-collab/shared";
 import {
   fetchCommentsRequest,
@@ -23,8 +24,9 @@ export const useCommentStore = defineStore("comment", () => {
       commentsByTask.value[taskId] = comments;
       nextCursorByTask.value[taskId] = nextCursor;
     } catch (err: any) {
-      errorByTask.value[taskId] =
-        err.response?.data?.error ?? "Failed to load comments";
+      const message = err.response?.data?.error ?? "Failed to load comments";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
     } finally {
       loadingByTask.value[taskId] = false;
     }
@@ -47,8 +49,10 @@ export const useCommentStore = defineStore("comment", () => {
       ];
       nextCursorByTask.value[taskId] = nextCursor;
     } catch (err: any) {
-      errorByTask.value[taskId] =
+      const message =
         err.response?.data?.error ?? "Failed to load more comments";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
     } finally {
       loadingByTask.value[taskId] = false;
     }
@@ -64,10 +68,12 @@ export const useCommentStore = defineStore("comment", () => {
         ...(commentsByTask.value[taskId] ?? []),
         comment,
       ];
+      toast.success("Comment posted");
       return comment;
     } catch (err: any) {
-      errorByTask.value[taskId] =
-        err.response?.data?.error ?? "Failed to post comment";
+      const message = err.response?.data?.error ?? "Failed to post comment";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -79,9 +85,11 @@ export const useCommentStore = defineStore("comment", () => {
       commentsByTask.value[taskId] = (
         commentsByTask.value[taskId] ?? []
       ).filter((c) => c._id !== commentId);
+      toast.success("Comment deleted");
     } catch (err: any) {
-      errorByTask.value[taskId] =
-        err.response?.data?.error ?? "Failed to delete comment";
+      const message = err.response?.data?.error ?? "Failed to delete comment";
+      errorByTask.value[taskId] = message;
+      toast.error(message);
       throw err;
     }
   }

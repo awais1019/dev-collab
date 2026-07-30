@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useCommentStore } from "../stores/comment.store.js";
+import ConfirmDialog from "./ConfirmDialog.vue";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Skeleton } from "./ui/skeleton";
 
 const props = defineProps<{
   taskId: string;
@@ -25,7 +28,6 @@ const comments = computed(
 const loading = computed(
   () => commentStore.loadingByTask[props.taskId] ?? false,
 );
-const error = computed(() => commentStore.errorByTask[props.taskId] ?? null);
 const hasMore = computed(() => !!commentStore.nextCursorByTask[props.taskId]);
 
 function authorName(userId: string) {
@@ -47,8 +49,16 @@ function canDelete(authorId: string) {
   );
 }
 
-async function handleDelete(commentId: string) {
-  if (!confirm("Delete this comment?")) return;
+const pendingDeleteId = ref<string | null>(null);
+
+function requestDelete(commentId: string) {
+  pendingDeleteId.value = commentId;
+}
+
+async function confirmDelete() {
+  const commentId = pendingDeleteId.value;
+  pendingDeleteId.value = null;
+  if (!commentId) return;
   try {
     await commentStore.deleteComment(props.taskId, commentId);
   } catch {
@@ -85,10 +95,12 @@ function relativeTime(iso: string): string {
 
 <template>
   <div class="space-y-2">
-    <p v-if="loading && comments.length === 0" class="text-xs text-gray-500">
-      Loading comments...
-    </p>
-    <p v-else-if="error" class="text-xs text-red-500">{{ error }}</p>
+    <div v-if="loading && comments.length === 0" class="space-y-2">
+      <div v-for="i in 2" :key="i" class="flex items-center gap-1.5">
+        <Skeleton class="size-4 rounded-full shrink-0" />
+        <Skeleton class="h-3 w-full max-w-[16rem]" />
+      </div>
+    </div>
     <p v-else-if="comments.length === 0" class="text-xs text-gray-500">
       No comments yet.
     </p>
@@ -100,17 +112,24 @@ function relativeTime(iso: string): string {
         class="border rounded px-2 py-1.5"
       >
         <div class="flex justify-between items-start gap-2">
-          <span class="text-xs font-medium">{{
-            authorName(comment.author)
-          }}</span>
+          <div class="flex items-center gap-1.5">
+            <Avatar class="size-4">
+              <AvatarFallback class="text-[8px]">
+                {{ authorName(comment.author)[0] }}
+              </AvatarFallback>
+            </Avatar>
+            <span class="text-xs font-medium">{{
+              authorName(comment.author)
+            }}</span>
+          </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="text-xs text-gray-400">{{
+            <span class="text-xs text-gray-400 font-mono">{{
               relativeTime(comment.createdAt)
             }}</span>
             <button
               v-if="canDelete(comment.author)"
-              class="text-red-500 text-xs"
-              @click="handleDelete(comment._id)"
+              class="text-destructive text-xs"
+              @click="requestDelete(comment._id)"
             >
               Delete
             </button>
@@ -122,11 +141,18 @@ function relativeTime(iso: string): string {
 
     <button
       v-if="hasMore"
-      class="text-xs text-blue-600"
+      class="text-xs text-primary"
       :disabled="loading"
       @click="loadMore"
     >
       {{ loading ? "Loading..." : "Load older comments" }}
     </button>
+
+    <ConfirmDialog
+      :open="!!pendingDeleteId"
+      description="Delete this comment?"
+      @update:open="(v) => !v && (pendingDeleteId = null)"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

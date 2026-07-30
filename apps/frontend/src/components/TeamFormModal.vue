@@ -2,11 +2,23 @@
 import { ref } from "vue";
 import { createTeamSchema } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
 
 const emit = defineEmits<{
   close: [];
   created: [teamId: string];
 }>();
+
+// the modal only exists in the DOM while the parent's v-if renders it, so
+// it's always "open" for its own lifetime — dismissing (Escape, overlay
+// click, the X button) surfaces as update:open going false, which we
+// translate into the same close event the parent already listens for.
+function handleOpenChange(open: boolean) {
+  if (!open) emit("close");
+}
 
 const teamStore = useTeamStore();
 const name = ref("");
@@ -38,46 +50,36 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div class="bg-white rounded-lg p-6 w-full max-w-sm">
-      <h2 class="text-lg font-semibold mb-4">Create Team</h2>
+  <Dialog :open="true" @update:open="handleOpenChange">
+    <DialogContent class="sm:max-w-sm">
+      <DialogHeader>
+        <DialogTitle>Create Team</DialogTitle>
+      </DialogHeader>
 
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <div>
-          <label class="block text-sm mb-1">Team Name</label>
-          <input
-            v-model="name"
-            type="text"
-            class="w-full border rounded px-3 py-2"
-            :disabled="isSubmitting"
-          />
+          <Label class="mb-1">Team Name</Label>
+          <Input v-model="name" type="text" :disabled="isSubmitting" />
         </div>
 
         <p v-if="validationError" class="text-red-500 text-sm">
           {{ validationError }}
         </p>
-        <p v-if="teamStore.error" class="text-red-500 text-sm">
-          {{ teamStore.error }}
-        </p>
 
         <div class="flex justify-end gap-2">
-          <button
+          <Button
             type="button"
-            class="px-4 py-2 text-sm border rounded"
+            variant="outline"
             @click="emit('close')"
             :disabled="isSubmitting"
           >
             Cancel
-          </button>
-          <button
-            type="submit"
-            class="px-4 py-2 text-sm bg-blue-600 text-white rounded disabled:opacity-50"
-            :disabled="isSubmitting"
-          >
+          </Button>
+          <Button type="submit" :disabled="isSubmitting">
             {{ isSubmitting ? "Creating..." : "Create" }}
-          </button>
+          </Button>
         </div>
       </form>
-    </div>
-  </div>
+    </DialogContent>
+  </Dialog>
 </template>

@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
+import { toast } from "vue-sonner";
 import type {
   TProjectResponse,
   CreateProjectInput,
@@ -28,7 +29,9 @@ export const useProjectStore = defineStore("project", () => {
     try {
       projects.value = await fetchTeamProjectsRequest(teamId, includeArchived);
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to load projects";
+      const message = err.response?.data?.error ?? "Failed to load projects";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -40,7 +43,9 @@ export const useProjectStore = defineStore("project", () => {
     try {
       currentProject.value = await fetchProjectByIdRequest(id);
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to load project";
+      const message = err.response?.data?.error ?? "Failed to load project";
+      error.value = message;
+      toast.error(message);
     } finally {
       loading.value = false;
     }
@@ -51,9 +56,12 @@ export const useProjectStore = defineStore("project", () => {
     try {
       const project = await createProjectRequest(teamId, input);
       projects.value.push(project);
+      toast.success("Project created");
       return project;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to create project";
+      const message = err.response?.data?.error ?? "Failed to create project";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -65,9 +73,12 @@ export const useProjectStore = defineStore("project", () => {
       const index = projects.value.findIndex((p) => p._id === id);
       if (index !== -1) projects.value[index] = updated;
       if (currentProject.value?._id === id) currentProject.value = updated;
+      toast.success("Project updated");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to update project";
+      const message = err.response?.data?.error ?? "Failed to update project";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }
@@ -79,9 +90,12 @@ export const useProjectStore = defineStore("project", () => {
       const index = projects.value.findIndex((p) => p._id === id);
       if (index !== -1) projects.value[index] = updated;
       if (currentProject.value?._id === id) currentProject.value = updated;
+      toast.success("Project archived");
       return updated;
     } catch (err: any) {
-      error.value = err.response?.data?.error ?? "Failed to archive project";
+      const message = err.response?.data?.error ?? "Failed to archive project";
+      error.value = message;
+      toast.error(message);
       throw err;
     }
   }

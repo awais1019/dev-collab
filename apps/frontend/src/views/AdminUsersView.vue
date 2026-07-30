@@ -1,11 +1,25 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import { toast } from "vue-sonner";
 import type { TAdminUserResponse } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
 import {
   fetchAdminUsersRequest,
   updateUserStatusRequest,
 } from "../services/admin.service.js";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
+import { Badge } from "../components/ui/badge";
+import { Avatar, AvatarFallback } from "../components/ui/avatar";
+import { Skeleton } from "../components/ui/skeleton";
+import { Button } from "../components/ui/button";
+import PageHeader from "../components/PageHeader.vue";
 
 const authStore = useAuthStore();
 
@@ -27,7 +41,9 @@ async function loadUsers() {
     users.value = res.users;
     nextCursor.value = res.nextCursor;
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to load users";
+    const message = err.response?.data?.error ?? "Failed to load users";
+    error.value = message;
+    toast.error(message);
   } finally {
     loading.value = false;
   }
@@ -42,7 +58,9 @@ async function loadMore() {
     users.value = [...users.value, ...res.users];
     nextCursor.value = res.nextCursor;
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to load more users";
+    const message = err.response?.data?.error ?? "Failed to load more users";
+    error.value = message;
+    toast.error(message);
   } finally {
     loading.value = false;
   }
@@ -51,12 +69,16 @@ async function loadMore() {
 async function toggleStatus(user: TAdminUserResponse) {
   actioningId.value = user.id;
   error.value = null;
+  const wasActive = user.isActive;
   try {
-    const updated = await updateUserStatusRequest(user.id, !user.isActive);
+    const updated = await updateUserStatusRequest(user.id, !wasActive);
     const idx = users.value.findIndex((u) => u.id === user.id);
     if (idx !== -1) users.value[idx] = updated;
+    toast.success(wasActive ? "User deactivated" : "User reactivated");
   } catch (err: any) {
-    error.value = err.response?.data?.error ?? "Failed to update user";
+    const message = err.response?.data?.error ?? "Failed to update user";
+    error.value = message;
+    toast.error(message);
   } finally {
     actioningId.value = null;
   }
@@ -66,68 +88,88 @@ onMounted(loadUsers);
 </script>
 
 <template>
-  <div class="p-6 max-w-3xl mx-auto space-y-4">
-    <h1 class="text-xl font-semibold">Users</h1>
+  <div class="p-4 sm:p-6 max-w-4xl mx-auto space-y-4">
+    <PageHeader title="Users" />
 
-    <p v-if="loading && users.length === 0" class="text-gray-500">
-      Loading users...
-    </p>
-    <p v-else-if="error" class="text-red-500">{{ error }}</p>
+    <div v-if="loading && users.length === 0" class="space-y-2">
+      <Skeleton v-for="i in 5" :key="i" class="h-10 w-full" />
+    </div>
     <p v-else-if="users.length === 0" class="text-gray-500">No users.</p>
 
-    <table v-else class="w-full text-sm border-collapse">
-      <thead>
-        <tr class="text-left text-gray-500 border-b">
-          <th class="py-1.5 pr-2 font-medium">Name</th>
-          <th class="py-1.5 pr-2 font-medium">Email</th>
-          <th class="py-1.5 pr-2 font-medium">Role</th>
-          <th class="py-1.5 pr-2 font-medium">Status</th>
-          <th class="py-1.5 pr-2 font-medium">Joined</th>
-          <th class="py-1.5 font-medium"></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="user in users" :key="user.id" class="border-b last:border-0">
-          <td class="py-1.5 pr-2">{{ user.name }}</td>
-          <td class="py-1.5 pr-2">{{ user.email }}</td>
-          <td class="py-1.5 pr-2">{{ user.role }}</td>
-          <td class="py-1.5 pr-2">
-            <span :class="user.isActive ? 'text-green-600' : 'text-red-500'">
-              {{ user.isActive ? "Active" : "Deactivated" }}
-            </span>
-          </td>
-          <td class="py-1.5 pr-2">
-            {{ new Date(user.createdAt).toLocaleDateString() }}
-          </td>
-          <td class="py-1.5">
-            <!--
+    <div v-else class="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Joined</TableHead>
+            <TableHead></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="user in users" :key="user.id">
+            <TableCell>
+              <div class="flex items-center gap-2">
+                <Avatar class="size-6">
+                  <AvatarFallback class="text-xs">
+                    {{ user.name[0]?.toUpperCase() }}
+                  </AvatarFallback>
+                </Avatar>
+                {{ user.name }}
+              </div>
+            </TableCell>
+            <TableCell>{{ user.email }}</TableCell>
+            <TableCell>
+              <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">
+                {{ user.role }}
+              </Badge>
+            </TableCell>
+            <TableCell>
+              <Badge
+                :variant="user.isActive ? 'outline' : 'destructive'"
+                :class="user.isActive && 'text-emerald-600 border-emerald-300'"
+              >
+                {{ user.isActive ? "Active" : "Deactivated" }}
+              </Badge>
+            </TableCell>
+            <TableCell class="font-mono text-xs">
+              {{ new Date(user.createdAt).toLocaleDateString() }}
+            </TableCell>
+            <TableCell>
+              <!--
               UI-convenience only — hides the button for the acting admin's
               own row so it's not even tempting to click. The backend's
               self-guard in admin.service.ts is the real enforcement, same
               pattern as every other permission-UI check in this codebase
               (e.g. TaskCard.vue's canManage).
             -->
-            <button
-              v-if="user.id !== authStore.user?.id"
-              class="text-xs"
-              :class="user.isActive ? 'text-red-500' : 'text-green-600'"
-              :disabled="actioningId === user.id"
-              @click="toggleStatus(user)"
-            >
-              {{ user.isActive ? "Deactivate" : "Reactivate" }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <Button
+                v-if="user.id !== authStore.user?.id"
+                variant="ghost"
+                size="xs"
+                :class="user.isActive ? 'text-destructive' : 'text-status-done'"
+                :disabled="actioningId === user.id"
+                @click="toggleStatus(user)"
+              >
+                {{ user.isActive ? "Deactivate" : "Reactivate" }}
+              </Button>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
 
-    <button
+    <Button
       v-if="nextCursor"
-      class="text-xs text-blue-600"
+      variant="link"
+      size="sm"
+      class="h-auto p-0"
       :disabled="loading"
       @click="loadMore"
     >
       {{ loading ? "Loading..." : "Load more" }}
-    </button>
+    </Button>
   </div>
 </template>

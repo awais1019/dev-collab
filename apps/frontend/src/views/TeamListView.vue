@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useTeamStore } from "../stores/team.store.ts";
-import TeamCard from "../components/teamCard.vue";
-import TeamFormModal from "../components/teamFormModal.vue";
+import TeamCard from "../components/TeamCard.vue";
+import TeamFormModal from "../components/TeamFormModal.vue";
+import { Skeleton } from "../components/ui/skeleton";
+import { Button } from "../components/ui/button";
+import PageHeader from "../components/PageHeader.vue";
 
 const teamStore = useTeamStore();
 const showCreateModal = ref(false);
@@ -13,21 +16,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-6 max-w-3xl mx-auto">
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-xl font-semibold">My Teams</h1>
-      <button
-        class="bg-blue-600 text-white px-4 py-2 rounded text-sm"
-        @click="showCreateModal = true"
-      >
-        + New Team
-      </button>
-    </div>
+  <div class="p-4 sm:p-6 max-w-3xl mx-auto">
+    <PageHeader title="My Teams">
+      <Button size="sm" @click="showCreateModal = true">+ New Team</Button>
+    </PageHeader>
 
-    <p v-if="teamStore.loading" class="text-gray-500">Loading teams...</p>
-    <p v-else-if="teamStore.error" class="text-red-500">
-      {{ teamStore.error }}
-    </p>
+    <div v-if="teamStore.loading" class="grid gap-3">
+      <Skeleton v-for="i in 3" :key="i" class="h-20 w-full rounded-lg" />
+    </div>
     <p v-else-if="teamStore.teams.length === 0" class="text-gray-500">
       You're not part of any teams yet. Create one to get started.
     </p>
