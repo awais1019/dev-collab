@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import TeamSwitcher from "./TeamSwitcher.vue";
+import Logo from "./Logo.vue";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
 import {
   DropdownMenu,
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   navigate: [];
 }>();
 
+const router = useRouter();
 const authStore = useAuthStore();
 const teamStore = useTeamStore();
 
@@ -46,9 +49,10 @@ const avatarSrc = computed(() =>
   authStore.user?.avatarUrl ? `${API_ORIGIN}${authStore.user.avatarUrl}` : null,
 );
 
-function handleLogout() {
-  authStore.logout();
+async function handleLogout() {
+  await authStore.logout();
   emit("navigate");
+  router.push("/login");
 }
 
 const linkClass =
@@ -60,7 +64,7 @@ const disabledLinkClass =
 <template>
   <nav class="flex h-full flex-col">
     <div class="px-4 py-4">
-      <span class="font-semibold">dev-collab</span>
+      <Logo size="sm" />
     </div>
 
     <div class="px-3 pb-3">

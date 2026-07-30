@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/auth.store.js";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import Logo from "../components/Logo.vue";
 import { EyeIcon, EyeOffIcon, Loader2Icon } from "@lucide/vue";
 
 const router = useRouter();
@@ -46,7 +47,8 @@ async function handleSubmit() {
 
 <template>
   <div class="max-w-sm mx-auto mt-20 p-6 border rounded-lg">
-    <h1 class="text-xl font-semibold mb-4">Create Account</h1>
+    <Logo size="lg" class="justify-center mb-6" />
+    <h1 class="text-xl font-semibold mb-4 text-center">Create Account</h1>
 
     <form @submit.prevent="handleSubmit" class="space-y-4">
       <div>

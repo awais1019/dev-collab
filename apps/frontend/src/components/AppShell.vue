@@ -3,6 +3,7 @@ import { ref } from "vue";
 import SidebarNav from "./SidebarNav.vue";
 import Breadcrumbs from "./Breadcrumbs.vue";
 import NotificationBell from "./NotificationBell.vue";
+import AvatarUploadMenu from "./AvatarUploadMenu.vue";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { MenuIcon } from "@lucide/vue";
@@ -43,7 +44,10 @@ const mobileNavOpen = ref(false);
         <div class="flex-1 min-w-0">
           <Breadcrumbs />
         </div>
-        <NotificationBell />
+        <div class="flex items-center gap-3">
+          <NotificationBell />
+          <AvatarUploadMenu />
+        </div>
       </header>
 
       <main class="min-w-0 flex-1">
