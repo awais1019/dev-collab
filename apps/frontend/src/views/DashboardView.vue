@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import { toast } from "vue-sonner";
 import type { TAnalyticsResponse } from "@dev-collab/shared";
 import { useAuthStore } from "../stores/auth.store.js";
@@ -8,46 +8,9 @@ import { fetchTeamAnalyticsRequest } from "../services/analytics.service.js";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
-import { Avatar, AvatarImage, AvatarFallback } from "../components/ui/avatar";
-// note: shadcn's Input wraps its <input> with v-model internally, which
-// Vue explicitly doesn't support for type="file" (browsers restrict
-// programmatically setting a file input's value) — kept native here.
 
 const authStore = useAuthStore();
 const teamStore = useTeamStore();
-
-// avatarUrl is a relative path from the backend's static mount
-// (/uploads/avatars/...), served from a different origin than the
-// frontend — prefix it with the API's origin (VITE_API_URL minus its
-// trailing /api) to get a loadable <img> src.
-const API_ORIGIN = (import.meta.env.VITE_API_URL as string).replace(
-  /\/api\/?$/,
-  "",
-);
-const avatarSrc = computed(() =>
-  authStore.user?.avatarUrl ? `${API_ORIGIN}${authStore.user.avatarUrl}` : null,
-);
-
-const selectedFile = ref<File | null>(null);
-const isUploading = ref(false);
-
-function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  selectedFile.value = input.files?.[0] ?? null;
-}
-
-async function handleUpload() {
-  if (!selectedFile.value) return;
-  isUploading.value = true;
-  try {
-    await authStore.updateAvatar(selectedFile.value);
-    selectedFile.value = null;
-  } catch {
-    // authStore.error already set
-  } finally {
-    isUploading.value = false;
-  }
-}
 
 // condensed team overview — reuses the existing team analytics endpoint,
 // same local-ref pattern as AnalyticsView.vue (single consumer, no store).
@@ -81,40 +44,7 @@ onMounted(async () => {
 <template>
   <div class="p-4 sm:p-6 space-y-6">
     <h1 class="text-xl font-semibold">Dashboard</h1>
-
-    <Card class="p-4">
-      <div class="flex items-center gap-4">
-        <Avatar class="size-16 border">
-          <AvatarImage v-if="avatarSrc" :src="avatarSrc" alt="Your avatar" />
-          <AvatarFallback class="text-lg">
-            {{ authStore.user?.name?.[0]?.toUpperCase() ?? "?" }}
-          </AvatarFallback>
-        </Avatar>
-
-        <div>
-          <p>Welcome, {{ authStore.user?.name }}</p>
-          <form
-            @submit.prevent="handleUpload"
-            class="flex items-center gap-2 mt-2"
-          >
-            <input
-              type="file"
-              accept="image/*"
-              class="text-xs"
-              :disabled="isUploading"
-              @change="handleFileChange"
-            />
-            <Button
-              type="submit"
-              size="xs"
-              :disabled="!selectedFile || isUploading"
-            >
-              {{ isUploading ? "Uploading..." : "Update avatar" }}
-            </Button>
-          </form>
-        </div>
-      </div>
-    </Card>
+    <p class="text-gray-500">Welcome, {{ authStore.user?.name }}</p>
 
     <!-- zero teams: empty state as invitation to act -->
     <div
