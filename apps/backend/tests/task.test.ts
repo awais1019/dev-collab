@@ -3,6 +3,8 @@ import request from "supertest";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
 import { ActivityLog } from "../src/models/activityLog.model.js";
+import { Task } from "../src/models/task.model.js";
+import { Types } from "mongoose";
 import { notificationQueue } from "../src/jobs/queues/notification.queue.js";
 
 beforeAll(async () => {
@@ -452,6 +454,34 @@ describe("Tasks", () => {
       expect(res.body.tasks[0].attachmentCount).toBe(1);
       // list-item shape drops the full embedded attachments array
       expect(res.body.tasks[0].attachments).toBeUndefined();
+    });
+
+    it("doesn't crash on a legacy task document with no attachments field at all", async () => {
+      // regression test: $size throws on a genuinely MISSING field (not
+      // just an empty array) — a real bug found via a pre-Day-13 seeded
+      // task that predates the attachments field. Task.collection.insertOne
+      // bypasses Mongoose's schema defaults entirely (unlike Task.create,
+      // which would always add attachments:[]), the only way to reproduce
+      // a document that's actually missing the key.
+      const { token } = await registerUser("owner19@example.com");
+      const team = await createTeam(token, "Team 19");
+      const project = await createProject(token, team._id, "Project S");
+
+      await Task.collection.insertOne({
+        title: "Legacy task with no attachments field",
+        project: new Types.ObjectId(project._id),
+        assignees: [],
+        status: "todo",
+        priority: 3,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const res = await request(app)
+        .get(`/api/projects/${project._id}/tasks`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.tasks[0].attachmentCount).toBe(0);
     });
 
     it("matches search against title or description", async () => {
