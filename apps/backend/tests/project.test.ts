@@ -200,4 +200,161 @@ describe("Projects", () => {
       .set("Authorization", `Bearer ${outsiderToken}`);
     expect(res.status).toBe(403);
   });
+
+  describe("GET /api/teams/:teamId/projects (search + pagination + taskCount)", () => {
+    it("returns ownerName and taskCount alongside each project", async () => {
+      const { token } = await registerUser("owner9@example.com");
+      const team = await createTeam(token, "Team 9");
+      const createRes = await request(app)
+        .post(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Project I" });
+      const projectId = createRes.body.project._id;
+
+      await request(app)
+        .post(`/api/projects/${projectId}/tasks`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Task 1" });
+
+      const res = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(1);
+      expect(res.body.projects[0].ownerName).toBe("Test User");
+      expect(res.body.projects[0].taskCount).toBe(1);
+    });
+
+    it("matches search against the title or the owner's name", async () => {
+      const { token } = await registerUser("owner10@example.com");
+      const team = await createTeam(token, "Team 10");
+      await request(app)
+        .post(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Zephyr Rewrite" });
+
+      const byTitle = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ search: "zephyr" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(byTitle.body.total).toBe(1);
+
+      // registerUser always names the account "Test User" — a search on
+      // that owner name can only match via the pipeline's ownerName field,
+      // since the project title shares nothing with it.
+      const byOwner = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ search: "Test User" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(byOwner.body.total).toBe(1);
+
+      const noMatch = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ search: "nonexistentxyz" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(noMatch.body.total).toBe(0);
+    });
+
+    it("paginates with page/pageSize and reports an accurate total", async () => {
+      const { token } = await registerUser("owner11@example.com");
+      const team = await createTeam(token, "Team 11");
+      for (let i = 1; i <= 5; i++) {
+        await request(app)
+          .post(`/api/teams/${team._id}/projects`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ title: `Project ${i}` });
+      }
+
+      const page1 = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ page: 1, pageSize: 2 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(page1.body.projects).toHaveLength(2);
+      expect(page1.body.total).toBe(5);
+      expect(page1.body.page).toBe(1);
+      expect(page1.body.pageSize).toBe(2);
+
+      const page3 = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ page: 3, pageSize: 2 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(page3.body.projects).toHaveLength(1);
+    });
+
+    it("sorts by taskCount", async () => {
+      const { token } = await registerUser("owner12@example.com");
+      const team = await createTeam(token, "Team 12");
+      const none = (
+        await request(app)
+          .post(`/api/teams/${team._id}/projects`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ title: "No Tasks" })
+      ).body.project;
+      const many = (
+        await request(app)
+          .post(`/api/teams/${team._id}/projects`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ title: "Many Tasks" })
+      ).body.project;
+
+      for (const title of ["T1", "T2"]) {
+        await request(app)
+          .post(`/api/projects/${many._id}/tasks`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ title });
+      }
+
+      const asc = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ sortBy: "taskCount", sortOrder: "asc" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(asc.body.projects.map((p: any) => p.title)).toEqual([
+        "No Tasks",
+        "Many Tasks",
+      ]);
+
+      const desc = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ sortBy: "taskCount", sortOrder: "desc" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(desc.body.projects.map((p: any) => p.title)).toEqual([
+        "Many Tasks",
+        "No Tasks",
+      ]);
+    });
+
+    it("defaults to createdAt desc (newest first) when sortBy is omitted", async () => {
+      const { token } = await registerUser("owner13@example.com");
+      const team = await createTeam(token, "Team 13");
+      await request(app)
+        .post(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Created First" });
+      await request(app)
+        .post(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Created Second" });
+
+      const res = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.body.projects.map((p: any) => p.title)).toEqual([
+        "Created Second",
+        "Created First",
+      ]);
+    });
+
+    it("rejects an invalid page value with 400", async () => {
+      const { token } = await registerUser("owner14@example.com");
+      const team = await createTeam(token, "Team 14");
+
+      const res = await request(app)
+        .get(`/api/teams/${team._id}/projects`)
+        .query({ page: 0 })
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(400);
+    });
+  });
 });

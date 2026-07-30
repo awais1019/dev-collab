@@ -3,19 +3,24 @@ import type {
   CreateProjectInput,
   UpdateProjectInput,
   TProjectResponse,
+  TProjectListResponse,
 } from "@dev-collab/shared";
 
 export async function fetchTeamProjectsRequest(
   teamId: string,
-  includeArchived: boolean,
-): Promise<TProjectResponse[]> {
-  const res = await api.get<{ projects: TProjectResponse[] }>(
-    `/teams/${teamId}/projects`,
-    {
-      params: includeArchived ? { includeArchived: true } : {},
-    },
-  );
-  return res.data.projects;
+  params?: {
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    sortBy?: "title" | "createdAt" | "taskCount";
+    sortOrder?: "asc" | "desc";
+    includeArchived?: boolean;
+  },
+): Promise<TProjectListResponse> {
+  const res = await api.get<TProjectListResponse>(`/teams/${teamId}/projects`, {
+    params,
+  });
+  return res.data;
 }
 
 export async function fetchProjectByIdRequest(
