@@ -11,6 +11,11 @@ import {
   LinearScale,
 } from "chart.js";
 import type { TAnalyticsResponse } from "@dev-collab/shared";
+import {
+  getAxisOptions,
+  getCssVar,
+  getTooltipOptions,
+} from "../lib/chartTheme.js";
 
 // Chart.js v4 is tree-shakeable — components must be explicitly registered
 // before use. .register() is idempotent, so it's safe to call once per
@@ -28,6 +33,14 @@ const props = defineProps<{
   statusCounts: TAnalyticsResponse["taskCountByStatus"];
 }>();
 
+const hasData = computed(
+  () =>
+    props.statusCounts.todo +
+      props.statusCounts["in-progress"] +
+      props.statusCounts.done ===
+    0,
+);
+
 const chartData = computed(() => ({
   labels: ["Todo", "In Progress", "Done"],
   datasets: [
@@ -38,18 +51,35 @@ const chartData = computed(() => ({
         props.statusCounts["in-progress"],
         props.statusCounts.done,
       ],
-      backgroundColor: ["#94a3b8", "#3b82f6", "#22c55e"],
+      backgroundColor: [
+        getCssVar("--status-todo"),
+        getCssVar("--status-in-progress"),
+        getCssVar("--status-done"),
+      ],
     },
   ],
 }));
 
-const chartOptions = {
+const chartOptions = computed(() => ({
   responsive: true,
-  plugins: { legend: { display: false } },
-  scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
-};
+  plugins: {
+    legend: { display: false },
+    tooltip: getTooltipOptions(),
+  },
+  scales: {
+    x: getAxisOptions(),
+    y: {
+      ...getAxisOptions(),
+      beginAtZero: true,
+      ticks: { stepSize: 1, color: getCssVar("--muted-foreground") },
+    },
+  },
+}));
 </script>
 
 <template>
-  <Bar :data="chartData" :options="chartOptions" />
+  <p v-if="hasData" class="py-8 text-center text-sm text-muted-foreground">
+    No task data yet
+  </p>
+  <Bar v-else :data="chartData" :options="chartOptions" />
 </template>

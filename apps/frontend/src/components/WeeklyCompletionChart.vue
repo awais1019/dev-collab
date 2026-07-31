@@ -12,6 +12,12 @@ import {
   LinearScale,
 } from "chart.js";
 import type { TAnalyticsResponse } from "@dev-collab/shared";
+import {
+  getAxisOptions,
+  getCssVar,
+  getTooltipOptions,
+  hexToRgba,
+} from "../lib/chartTheme.js";
 
 ChartJS.register(
   Title,
@@ -36,26 +42,42 @@ function weekLabel(iso: string): string {
   });
 }
 
+const hasData = computed(() => props.weeks.every((w) => w.count === 0));
+
 const chartData = computed(() => ({
   labels: props.weeks.map((w) => weekLabel(w.weekStart)),
   datasets: [
     {
       label: "Tasks completed",
       data: props.weeks.map((w) => w.count),
-      borderColor: "#3b82f6",
-      backgroundColor: "#3b82f6",
+      borderColor: getCssVar("--primary"),
+      backgroundColor: hexToRgba(getCssVar("--primary"), 0.15),
+      fill: true,
       tension: 0.2,
     },
   ],
 }));
 
-const chartOptions = {
+const chartOptions = computed(() => ({
   responsive: true,
-  plugins: { legend: { display: false } },
-  scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
-};
+  plugins: {
+    legend: { display: false },
+    tooltip: getTooltipOptions(),
+  },
+  scales: {
+    x: getAxisOptions(),
+    y: {
+      ...getAxisOptions(),
+      beginAtZero: true,
+      ticks: { stepSize: 1, color: getCssVar("--muted-foreground") },
+    },
+  },
+}));
 </script>
 
 <template>
-  <Line :data="chartData" :options="chartOptions" />
+  <p v-if="hasData" class="py-8 text-center text-sm text-muted-foreground">
+    No task data yet
+  </p>
+  <Line v-else :data="chartData" :options="chartOptions" />
 </template>
