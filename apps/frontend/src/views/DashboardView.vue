@@ -6,12 +6,15 @@ import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { fetchTeamAnalyticsRequest } from "../services/analytics.service.js";
 import StatusBreakdownChart from "../components/StatusBreakdownChart.vue";
+import PriorityBreakdownChart from "../components/PriorityBreakdownChart.vue";
 import WeeklyCompletionChart from "../components/WeeklyCompletionChart.vue";
 import ProjectBreakdownTable from "../components/ProjectBreakdownTable.vue";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import StatGridSkeleton from "../components/skeletons/StatGridSkeleton.vue";
+import ChartSkeleton from "../components/skeletons/ChartSkeleton.vue";
+import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
 import {
   Popover,
   PopoverContent,
@@ -23,6 +26,10 @@ import {
   CircleDotIcon,
   CircleCheckIcon,
   ChevronDownIcon,
+  BarChart3Icon,
+  SignalIcon,
+  TrendingUpIcon,
+  FolderKanbanIcon,
 } from "@lucide/vue";
 
 const authStore = useAuthStore();
@@ -90,7 +97,7 @@ async function selectTeam(teamId: string) {
 <template>
   <div class="p-4 sm:p-6 max-w-8xl mx-auto space-y-6">
     <h1 class="text-xl font-semibold">Dashboard</h1>
-    <p class="text-gray-500">Welcome, {{ authStore.user?.name }}</p>
+    <p class="text-muted-foreground">Welcome, {{ authStore.user?.name }}</p>
 
     <!-- zero teams: empty state as invitation to act -->
     <StatGridSkeleton
@@ -101,7 +108,7 @@ async function selectTeam(teamId: string) {
       v-else-if="teamStore.teams.length === 0"
       class="p-8 text-center space-y-3"
     >
-      <p class="text-gray-500">
+      <p class="text-muted-foreground">
         You're not part of any teams yet. Create one to get started.
       </p>
       <Button as-child size="sm">
@@ -148,20 +155,30 @@ async function selectTeam(teamId: string) {
 
       <!-- no team selected yet -->
       <Card v-if="!teamStore.currentTeam" class="p-8 text-center space-y-3">
-        <p class="text-gray-500">Select a team above to see its overview.</p>
+        <p class="text-muted-foreground">
+          Select a team above to see its overview.
+        </p>
       </Card>
 
       <!-- team selected: condensed KPI cards + the full analytics chart
       set below them, both from the one already-fetched payload -->
       <div v-else class="space-y-6">
-        <StatGridSkeleton v-if="analyticsLoading" :count="4" with-charts />
+        <div v-if="analyticsLoading" class="space-y-6">
+          <StatGridSkeleton :count="4" />
+          <div class="grid gap-6 sm:grid-cols-2">
+            <Card class="p-4"><ChartSkeleton variant="bars" /></Card>
+            <Card class="p-4"><ChartSkeleton variant="bars" /></Card>
+          </div>
+          <Card class="p-4"><ChartSkeleton variant="line" /></Card>
+          <Card class="p-4"><TableSkeleton :columns="4" :rows="3" /></Card>
+        </div>
 
         <div v-else-if="analytics" class="space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-1">
                 <AlertCircleIcon class="size-3.5 text-destructive" />
-                <p class="text-xs text-gray-500">Overdue</p>
+                <p class="text-xs text-muted-foreground">Overdue</p>
               </div>
               <p class="text-2xl font-semibold text-destructive">
                 {{ analytics.overdueCount }}
@@ -170,7 +187,7 @@ async function selectTeam(teamId: string) {
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-1">
                 <CircleIcon class="size-3.5 text-status-todo" />
-                <p class="text-xs text-gray-500">To Do</p>
+                <p class="text-xs text-muted-foreground">To Do</p>
               </div>
               <p class="text-2xl font-semibold">
                 {{ analytics.taskCountByStatus.todo }}
@@ -179,7 +196,7 @@ async function selectTeam(teamId: string) {
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-1">
                 <CircleDotIcon class="size-3.5 text-status-in-progress" />
-                <p class="text-xs text-gray-500">In Progress</p>
+                <p class="text-xs text-muted-foreground">In Progress</p>
               </div>
               <p class="text-2xl font-semibold">
                 {{ analytics.taskCountByStatus["in-progress"] }}
@@ -188,7 +205,7 @@ async function selectTeam(teamId: string) {
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-1">
                 <CircleCheckIcon class="size-3.5 text-status-done" />
-                <p class="text-xs text-gray-500">Done</p>
+                <p class="text-xs text-muted-foreground">Done</p>
               </div>
               <p class="text-2xl font-semibold">
                 {{ analytics.taskCountByStatus.done }}
@@ -198,42 +215,47 @@ async function selectTeam(teamId: string) {
 
           <div class="grid gap-6 sm:grid-cols-2">
             <Card class="p-4">
-              <h2 class="text-sm font-semibold text-gray-600 mb-3">
-                Tasks by status
-              </h2>
+              <div class="flex items-center gap-1.5 mb-3">
+                <BarChart3Icon class="size-4 text-muted-foreground" />
+                <h2 class="text-sm font-semibold text-muted-foreground">
+                  Tasks by status
+                </h2>
+              </div>
               <StatusBreakdownChart
                 :status-counts="analytics.taskCountByStatus"
               />
             </Card>
 
             <Card class="p-4">
-              <h2 class="text-sm font-semibold text-gray-600 mb-3">
-                Tasks by priority
-              </h2>
-              <ul class="space-y-1 text-sm">
-                <li
-                  v-for="p in analytics.taskCountByPriority"
-                  :key="p.priority"
-                  class="flex justify-between"
-                >
-                  <span class="text-gray-600">Priority {{ p.priority }}</span>
-                  <span class="font-medium">{{ p.count }}</span>
-                </li>
-              </ul>
+              <div class="flex items-center gap-1.5 mb-3">
+                <SignalIcon class="size-4 text-muted-foreground" />
+                <h2 class="text-sm font-semibold text-muted-foreground">
+                  Tasks by priority
+                </h2>
+              </div>
+              <PriorityBreakdownChart
+                :priority-counts="analytics.taskCountByPriority"
+              />
             </Card>
           </div>
 
           <Card class="p-4">
-            <h2 class="text-sm font-semibold text-gray-600 mb-3">
-              Tasks completed per week (last 8 weeks)
-            </h2>
+            <div class="flex items-center gap-1.5 mb-3">
+              <TrendingUpIcon class="size-4 text-muted-foreground" />
+              <h2 class="text-sm font-semibold text-muted-foreground">
+                Tasks completed per week (last 8 weeks)
+              </h2>
+            </div>
             <WeeklyCompletionChart :weeks="analytics.completedPerWeek" />
           </Card>
 
           <Card class="p-4">
-            <h2 class="text-sm font-semibold text-gray-600 mb-3">
-              Per-project breakdown
-            </h2>
+            <div class="flex items-center gap-1.5 mb-3">
+              <FolderKanbanIcon class="size-4 text-muted-foreground" />
+              <h2 class="text-sm font-semibold text-muted-foreground">
+                Per-project breakdown
+              </h2>
+            </div>
             <ProjectBreakdownTable :projects="analytics.projectBreakdown" />
           </Card>
         </div>

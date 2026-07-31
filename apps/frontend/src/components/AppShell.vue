@@ -12,7 +12,7 @@ const mobileNavOpen = ref(false);
 </script>
 
 <template>
-  <div class="flex min-h-screen">
+  <div class="flex h-screen overflow-hidden">
     <aside
       class="hidden md:flex md:w-60 md:shrink-0 md:flex-col border-r bg-card"
     >
@@ -50,7 +50,7 @@ const mobileNavOpen = ref(false);
         </div>
       </header>
 
-      <main class="min-w-0 flex-1">
+      <main class="min-w-0 flex-1 min-h-0 overflow-y-auto">
         <slot />
       </main>
     </div>
