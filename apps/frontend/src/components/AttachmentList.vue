@@ -115,7 +115,7 @@ async function confirmDelete() {
     class="flex flex-col items-center gap-2 rounded-lg border border-dashed py-8 text-center"
   >
     <PaperclipIcon class="size-6 text-muted-foreground" />
-    <p class="text-sm text-muted-foreground">No attachments yet.</p>
+    <p class="text-sm text-muted-foreground">No attachments uploaded yet.</p>
   </div>
 
   <ConfirmDialog

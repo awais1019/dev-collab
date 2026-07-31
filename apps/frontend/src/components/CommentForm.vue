@@ -8,6 +8,10 @@ const props = defineProps<{
   taskId: string;
 }>();
 
+const emit = defineEmits<{
+  saved: [];
+}>();
+
 const commentStore = useCommentStore();
 
 const body = ref("");
@@ -29,6 +33,7 @@ async function handleSubmit() {
   try {
     await commentStore.createComment(props.taskId, result.data.body);
     body.value = "";
+    emit("saved");
   } catch {
     // commentStore.errorByTask already set, shown below
   } finally {

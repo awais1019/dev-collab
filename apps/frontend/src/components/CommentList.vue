@@ -6,6 +6,13 @@ import { useCommentStore } from "../stores/comment.store.js";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { MoreVerticalIcon } from "@lucide/vue";
 import FeedSkeleton from "./skeletons/FeedSkeleton.vue";
 
 const props = defineProps<{
@@ -122,15 +129,24 @@ function relativeTime(iso: string): string {
             <span class="text-xs text-muted-foreground font-mono">{{
               relativeTime(comment.createdAt)
             }}</span>
-            <Button
-              v-if="canDelete(comment.author)"
-              variant="ghost"
-              size="xs"
-              class="text-destructive"
-              @click="requestDelete(comment._id)"
-            >
-              Delete
-            </Button>
+            <DropdownMenu v-if="canDelete(comment.author)">
+              <DropdownMenuTrigger as-child>
+                <button
+                  class="rounded-md p-1 text-muted-foreground hover:bg-accent"
+                  aria-label="Comment actions"
+                >
+                  <MoreVerticalIcon class="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  variant="destructive"
+                  @click="requestDelete(comment._id)"
+                >
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         <p class="text-sm mt-2">{{ comment.body }}</p>

@@ -125,6 +125,9 @@ importers:
       '@dev-collab/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@lucide/vue':
         specifier: ^1.27.0
         version: 1.27.0(vue@3.5.40(typescript@6.0.3))
