@@ -3,10 +3,19 @@ dist/
 .env
 *.log
 
-# uploaded files — keep the folder structure, never the actual uploads
+# uploaded files — keep the folder structure, never the actual uploads.
+# Re-including a directory with `!` also re-includes its contents, so each
+# kept directory needs its own follow-up `*` rule to re-ignore what's inside
+# it (this used to be missing, which silently un-ignored every real
+# uploaded avatar/attachment file on disk).
 apps/backend/uploads/*
 !apps/backend/uploads/avatars/
+apps/backend/uploads/avatars/*
 !apps/backend/uploads/avatars/.gitkeep
 !apps/backend/uploads/tasks/
+apps/backend/uploads/tasks/*
 !apps/backend/uploads/tasks/.gitkeep
+
+# committed test-run artifact, not source
+apps/backend/test-output.txt
 

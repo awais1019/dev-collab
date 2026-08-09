@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import * as adminService from "../services/admin.service.js";
+import type { CursorQueryInput } from "@dev-collab/shared";
 
 export async function listUsers(
   req: Request,
@@ -7,8 +8,8 @@ export async function listUsers(
   next: NextFunction,
 ) {
   try {
-    const cursor = req.query.cursor as string | undefined;
-    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    // validate(cursorQuerySchema, "query") already coerced/rejected these
+    const { cursor, limit } = req.query as unknown as CursorQueryInput;
     const { users, nextCursor } = await adminService.listUsers(cursor, limit);
     res.status(200).json({ users, nextCursor });
   } catch (err) {
@@ -39,8 +40,8 @@ export async function listTeams(
   next: NextFunction,
 ) {
   try {
-    const cursor = req.query.cursor as string | undefined;
-    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    // validate(cursorQuerySchema, "query") already coerced/rejected these
+    const { cursor, limit } = req.query as unknown as CursorQueryInput;
     const { teams, nextCursor } = await adminService.listTeams(cursor, limit);
     res.status(200).json({ teams, nextCursor });
   } catch (err) {

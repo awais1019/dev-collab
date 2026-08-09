@@ -4,10 +4,42 @@ import fs from "node:fs";
 import path from "node:path";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
+import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 import { notificationQueue } from "../src/jobs/queues/notification.queue.js";
+
+// Multer writes to process.cwd()/uploads — the SAME directory the running
+// dev server serves real user uploads from (Jest's cwd is apps/backend/,
+// there is no isolated test-fixture directory the way Mongo gets a
+// throwaway in-memory replica set). Previously nothing cleaned these up,
+// so every suite run left real files behind — confirmed on disk: ~138
+// leftover files matching this suite's exact literal byte contents
+// ("fake jpeg bytes", "second", "report contents", etc.) and dozens of
+// now-empty uploads/tasks/<taskId>/ directories.
+//
+// Fixed by snapshotting what already exists before the suite runs, then
+// afterAll removing only entries that weren't in that snapshot — this
+// cleans up everything THIS run created without ever touching pre-existing
+// real uploads (there are a couple of genuine ones on disk from manual
+// testing), and without needing to predict multer's randomized filenames.
+const AVATARS_DIR = path.join(process.cwd(), "uploads", "avatars");
+const TASKS_DIR = path.join(process.cwd(), "uploads", "tasks");
+
+function safeReaddir(dir: string): string[] {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+let preExistingAvatarFiles: Set<string>;
+let preExistingTaskDirs: Set<string>;
 
 beforeAll(async () => {
   await connectTestDB();
+  preExistingAvatarFiles = new Set(safeReaddir(AVATARS_DIR));
+  preExistingTaskDirs = new Set(safeReaddir(TASKS_DIR));
 }, 60000);
 
 beforeEach(() => {
@@ -23,6 +55,14 @@ afterEach(() => {
 
 afterAll(async () => {
   await disconnectTestDB();
+  for (const name of safeReaddir(AVATARS_DIR)) {
+    if (name === ".gitkeep" || preExistingAvatarFiles.has(name)) continue;
+    fs.rmSync(path.join(AVATARS_DIR, name), { force: true });
+  }
+  for (const name of safeReaddir(TASKS_DIR)) {
+    if (name === ".gitkeep" || preExistingTaskDirs.has(name)) continue;
+    fs.rmSync(path.join(TASKS_DIR, name), { recursive: true, force: true });
+  }
 });
 
 afterEach(async () => {
@@ -30,10 +70,23 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
 }
 
 async function createTeam(token: string, name: string) {

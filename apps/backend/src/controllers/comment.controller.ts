@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import * as commentService from "../services/comment.service.js";
+import type { CursorQueryInput } from "@dev-collab/shared";
 
 export async function listTaskComments(
   req: Request,
@@ -7,8 +8,8 @@ export async function listTaskComments(
   next: NextFunction,
 ) {
   try {
-    const cursor = req.query.cursor as string | undefined;
-    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    // validate(cursorQuerySchema, "query") already coerced/rejected these
+    const { cursor, limit } = req.query as unknown as CursorQueryInput;
     const { comments, nextCursor } = await commentService.listTaskComments(
       req.params.taskId! as string,
       cursor,

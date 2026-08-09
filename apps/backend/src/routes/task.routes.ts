@@ -14,6 +14,7 @@ import {
   updateTaskStatusSchema,
   updateTaskAssigneesSchema,
   listTasksQuerySchema,
+  cursorQuerySchema,
 } from "@dev-collab/shared";
 
 // mounted at /api/projects/:projectId/tasks
@@ -68,6 +69,7 @@ tasksRouter.delete(
 tasksRouter.get(
   "/:id/activity",
   requireTaskAccess("admin", "member"),
+  validate(cursorQuerySchema, "query"),
   activityController.listTaskActivity,
 );
 

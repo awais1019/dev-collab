@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
 import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 import { BCRYPT_COST } from "../src/utils/constants.js";
 
 beforeAll(async () => {
@@ -18,10 +19,23 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
 }
 
 async function createTeam(token: string, name: string) {
@@ -58,6 +72,7 @@ async function seedAdmin(email: string) {
     email,
     passwordHash,
     role: "admin",
+    isEmailVerified: true,
   });
 
   // log in for real rather than hand-signing a JWT — proves the whole
@@ -149,13 +164,20 @@ describe("Admin panel", () => {
   it("deactivating a user revokes their existing refresh session", async () => {
     const { token: adminToken } = await seedAdmin("admin3@example.com");
 
-    const targetRes = await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({
       name: "Target User",
       email: "target3@example.com",
       password: "password123",
     });
-    const targetId = targetRes.body.user.id;
-    const targetCookie = targetRes.headers["set-cookie"];
+    await User.updateOne(
+      { email: "target3@example.com" },
+      { isEmailVerified: true },
+    );
+    const targetLoginRes = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "target3@example.com", password: "password123" });
+    const targetId = targetLoginRes.body.user.id;
+    const targetCookie = targetLoginRes.headers["set-cookie"];
 
     // the session works before deactivation
     const refreshBefore = await request(app)
