@@ -45,6 +45,4 @@ export async function meRequest(): Promise<TMeResponse> {
   return res.data;
 }
 
-// updateAvatarRequest was removed along with the upload UI that called it
-// (out of scope for this release) — the backend PATCH /auth/me/avatar
-// route is untouched.
+

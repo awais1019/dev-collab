@@ -64,9 +64,6 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function verifyEmail(token: string) {
-    // auto-login on success, same as login()/register() used to — the
-    // backend issues real tokens here now so the user lands straight on
-    // the dashboard instead of being bounced back to a login form
     const res = await verifyEmailRequest(token);
     user.value = res.user;
     accessToken.value = res.accessToken;
@@ -77,9 +74,6 @@ export const useAuthStore = defineStore("auth", () => {
     error.value = null;
     try {
       await resendVerificationRequest(email);
-      // the backend always returns the same generic message regardless of
-      // whether the email exists/is already verified — no distinct
-      // success payload to read here, so this is the client-side wording.
       toast.success(
         "If that email exists and is unverified, a new verification link has been sent.",
       );
@@ -170,11 +164,6 @@ export const useAuthStore = defineStore("auth", () => {
     accessToken.value = token;
   }
 
-  // Avatar upload removed from the user-facing app (out of scope for this
-  // release) — user.avatarUrl is still displayed read-only (SidebarNav.vue,
-  // AvatarUploadMenu.vue) and still gets set by Google Sign-In directly;
-  // there's just no client-side way to upload/change one anymore. The
-  // backend PATCH /auth/me/avatar route is untouched.
 
   return {
     user,
