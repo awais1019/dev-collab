@@ -1,25 +1,39 @@
 import { z } from "zod";
+import { msg } from "./validation.messages.js";
+
+// reused by both create and update below — was duplicated identically
+const teamNameSchema = z
+  .string()
+  .min(2, msg.minLength("Team name", 2))
+  .max(100, msg.maxLength("Team name", 100));
 
 export const createTeamSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: teamNameSchema,
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 
 export const updateTeamSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: teamNameSchema,
 });
 export type UpdateTeamInput = z.infer<typeof updateTeamSchema>;
 
 // picks a candidate by id (from the eligible-members list, not a typed
 // email) and an optional role, defaulting to member.
 export const addMemberSchema = z.object({
-  userId: z.string(),
-  role: z.enum(["admin", "member"]).optional().default("member"),
+  userId: z.string().min(1, "Select a member to add"),
+  role: z
+    .enum(["admin", "member"], {
+      message: msg.invalidEnum("Role", "admin or member"),
+    })
+    .optional()
+    .default("member"),
 });
 export type AddMemberInput = z.infer<typeof addMemberSchema>;
 
 export const updateMemberRoleSchema = z.object({
-  role: z.enum(["admin", "member"]),
+  role: z.enum(["admin", "member"], {
+    message: msg.invalidEnum("Role", "admin or member"),
+  }),
 });
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
