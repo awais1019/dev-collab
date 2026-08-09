@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useDebounceFn } from "@vueuse/core";
+import { toast } from "vue-sonner";
 import type { TEligibleUserResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { fetchEligibleMembersRequest } from "../services/team.service.js";
@@ -46,6 +47,15 @@ async function loadCandidates() {
       props.teamId,
       searchInput.value || undefined,
     );
+  } catch (err: any) {
+    // previously no catch at all — a rejected fetch (e.g. a 403 if
+    // eligible-members' admin-only gate is ever hit by a non-admin) was an
+    // unhandled promise rejection and left this list silently empty with
+    // no explanation. Now open only to admins (TeamMembersView.vue), but
+    // this stays as a genuine defensive fix, not just dead code.
+    const message =
+      err.response?.data?.error ?? "Failed to load eligible members";
+    toast.error(message);
   } finally {
     candidatesLoading.value = false;
   }

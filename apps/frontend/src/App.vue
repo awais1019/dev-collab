@@ -11,5 +11,10 @@ const route = useRoute();
     <RouterView />
   </AppShell>
   <RouterView v-else />
-  <Toaster />
+  <Toaster
+    position="top-right"
+    :close-button="true"
+    close-button-position="top-right"
+    :rich-colors="true"
+  />
 </template>

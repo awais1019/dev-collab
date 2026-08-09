@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +16,7 @@ import { buttonVariants } from "./ui/button";
 // this app with a real dialog, same confirm/cancel semantics. Every current
 // use case is a destructive action (remove/delete/archive), so the confirm
 // button is always styled destructive rather than exposing a variant prop.
-defineProps<{
+const props = defineProps<{
   open: boolean;
   title?: string;
   description: string;
@@ -26,6 +27,26 @@ const emit = defineEmits<{
   "update:open": [boolean];
   confirm: [];
 }>();
+
+// This component just emits 'confirm' and has no promise back from the
+// caller's async handler, so it can't know exactly when that handler
+// finishes — but every call site already closes the dialog (sets `open`
+// to false) as its very first synchronous line before awaiting anything,
+// which is what previously made a double-click "safe by accident" rather
+// than by design. Disabling on click and resetting whenever the dialog
+// re-opens closes that gap without changing any call site's handler shape.
+const pending = ref(false);
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) pending.value = false;
+  },
+);
+function handleConfirm() {
+  if (pending.value) return;
+  pending.value = true;
+  emit("confirm");
+}
 </script>
 
 <template>
@@ -36,10 +57,11 @@ const emit = defineEmits<{
         <AlertDialogDescription>{{ description }}</AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel :disabled="pending">Cancel</AlertDialogCancel>
         <AlertDialogAction
           :class="buttonVariants({ variant: 'destructive' })"
-          @click="emit('confirm')"
+          :disabled="pending"
+          @click="handleConfirm"
         >
           {{ confirmText ?? "Delete" }}
         </AlertDialogAction>

@@ -12,6 +12,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
+import ErrorState from "../components/ErrorState.vue";
 
 const route = useRoute();
 const projectStore = useProjectStore();
@@ -19,7 +20,15 @@ const teamStore = useTeamStore();
 
 const projectId = route.params.id as string;
 
-onMounted(async () => {
+// projectStore.loading starts false and onMounted only runs after the
+// first render, so gating the skeleton on loading alone briefly renders
+// neither branch (a blank page) before this flips true. Also what lets the
+// v-else ErrorState below distinguish "haven't fetched yet" from "fetch
+// failed" — without it, error being null on that very first tick isn't a
+// reliable signal either way.
+const hasAttemptedLoad = ref(false);
+
+async function load() {
   await projectStore.fetchProjectById(projectId);
 
   // load the parent team on direct navigation/refresh — TaskCard's
@@ -37,7 +46,10 @@ onMounted(async () => {
   // each owns its own fetch (Board wants "everything," List wants its own
   // paginated/filtered page), so a single parent-owned fetch can't serve
   // both correctly. See task.store.ts's lastProjectId note.
-});
+  hasAttemptedLoad.value = true;
+}
+
+onMounted(load);
 
 // grid = Kanban board (the existing default), list = the new table view —
 // same ViewToggle already built for Teams/Projects, reused as-is.
@@ -67,13 +79,19 @@ function closeModal() {
 
 <template>
   <div class="p-4 sm:p-6 max-w-8xl mx-auto">
-    <div v-if="projectStore.loading" class="space-y-3">
+    <div v-if="projectStore.loading || !hasAttemptedLoad" class="space-y-3">
       <Skeleton class="h-6 w-48" />
       <Skeleton class="h-4 w-full max-w-md" />
       <Skeleton class="h-4 w-2/3 max-w-md" />
     </div>
 
-    <div v-else-if="projectStore.currentProject">
+    <ErrorState
+      v-else-if="!projectStore.currentProject"
+      :message="projectStore.error"
+      @retry="load"
+    />
+
+    <div v-else>
       <PageHeader :title="projectStore.currentProject.title">
         <Badge
           v-if="projectStore.currentProject.status === 'archived'"

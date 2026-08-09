@@ -20,6 +20,7 @@ import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
 import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
+import ErrorState from "../components/ErrorState.vue";
 
 const authStore = useAuthStore();
 
@@ -29,7 +30,8 @@ const authStore = useAuthStore();
 // the page reads this list.
 const users = ref<TAdminUserResponse[]>([]);
 const nextCursor = ref<string | null>(null);
-const loading = ref(false);
+// starts true — see AdminDashboardView.vue's loading ref for why.
+const loading = ref(true);
 const error = ref<string | null>(null);
 const actioningId = ref<string | null>(null);
 
@@ -96,6 +98,11 @@ onMounted(loadUsers);
       :columns="6"
       :rows="5"
       avatar-first-col
+    />
+    <ErrorState
+      v-else-if="error && users.length === 0"
+      :message="error"
+      @retry="loadUsers"
     />
     <p v-else-if="users.length === 0" class="text-gray-500">No users.</p>
 

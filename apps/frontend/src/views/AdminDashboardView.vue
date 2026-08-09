@@ -6,14 +6,19 @@ import { fetchAdminStatsRequest } from "../services/admin.service.js";
 import { Card } from "../components/ui/card";
 import PageHeader from "../components/PageHeader.vue";
 import StatGridSkeleton from "../components/skeletons/StatGridSkeleton.vue";
+import ErrorState from "../components/ErrorState.vue";
 
 // platform-wide, single-consumer, read-only — local state (one mounted
 // instance at a time, no need for a store).
 const stats = ref<TAdminStatsResponse | null>(null);
-const loading = ref(false);
+// starts true (not false) — this view always fetches unconditionally on
+// mount, and onMounted only runs after the first render, so `loading`
+// starting false would render neither the skeleton nor the error/data
+// branch for one frame.
+const loading = ref(true);
 const error = ref<string | null>(null);
 
-onMounted(async () => {
+async function load() {
   loading.value = true;
   error.value = null;
   try {
@@ -25,7 +30,9 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-});
+}
+
+onMounted(load);
 </script>
 
 <template>
@@ -42,7 +49,9 @@ onMounted(async () => {
 
     <StatGridSkeleton v-if="loading" :count="4" />
 
-    <div v-else-if="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <ErrorState v-else-if="!stats" :message="error" @retry="load" />
+
+    <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <Card class="p-4">
         <p class="text-xs text-gray-500 mb-1">Total users</p>
         <p class="text-2xl font-semibold">{{ stats.totalUsers }}</p>

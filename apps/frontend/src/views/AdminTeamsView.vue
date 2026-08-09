@@ -14,12 +14,14 @@ import {
 import { Button } from "../components/ui/button";
 import PageHeader from "../components/PageHeader.vue";
 import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
+import ErrorState from "../components/ErrorState.vue";
 
 // read-only oversight — no action column, no mutating team endpoint is
 // ever called from here. Team management stays owner-only (Day 5 rules).
 const teams = ref<TAdminTeamResponse[]>([]);
 const nextCursor = ref<string | null>(null);
-const loading = ref(false);
+// starts true — see AdminDashboardView.vue's loading ref for why.
+const loading = ref(true);
 const error = ref<string | null>(null);
 
 async function loadTeams() {
@@ -66,6 +68,11 @@ onMounted(loadTeams);
       v-if="loading && teams.length === 0"
       :columns="4"
       :rows="5"
+    />
+    <ErrorState
+      v-else-if="error && teams.length === 0"
+      :message="error"
+      @retry="loadTeams"
     />
     <p v-else-if="teams.length === 0" class="text-gray-500">No teams.</p>
 

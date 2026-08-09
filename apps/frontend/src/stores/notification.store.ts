@@ -82,6 +82,16 @@ export const useNotificationStore = defineStore("notification", () => {
     }
   }
 
+  // called from authStore.logout() — see team.store.ts's reset(). Without
+  // this the previous user's notifications (and unread badge count) stay
+  // on screen until the bell is opened again post-login.
+  function reset() {
+    notifications.value = [];
+    unreadCount.value = 0;
+    loading.value = false;
+    error.value = null;
+  }
+
   return {
     notifications,
     unreadCount,
@@ -90,5 +100,6 @@ export const useNotificationStore = defineStore("notification", () => {
     fetchNotifications,
     markAsRead,
     markAllAsRead,
+    reset,
   };
 });
