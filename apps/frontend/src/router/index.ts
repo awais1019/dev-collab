@@ -15,6 +15,16 @@ const router = createRouter({
       component: () => import("../views/RegisterView.vue"),
     },
     {
+      path: "/verify-email",
+      name: "verify-email",
+      component: () => import("../views/VerifyEmailView.vue"),
+    },
+    {
+      path: "/oauth/callback",
+      name: "oauth-callback",
+      component: () => import("../views/OAuthCallbackView.vue"),
+    },
+    {
       path: "/dashboard",
       name: "dashboard",
       component: () => import("../views/DashboardView.vue"),

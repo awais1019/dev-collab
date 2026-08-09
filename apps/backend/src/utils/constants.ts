@@ -1,5 +1,10 @@
 export const BCRYPT_COST = 12;
 export const REFRESH_TOKEN_BYTES = 40;
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-export const REFRESH_COOKIE_NAME = 'refreshToken';
+export const REFRESH_COOKIE_NAME = "refreshToken";
 export const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days, matches token TTL
+export const EMAIL_VERIFY_TOKEN_BYTES = 32; // -> 64 hex chars
+export const EMAIL_VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const OAUTH_STATE_COOKIE_NAME = "oauth_state";
+export const OAUTH_STATE_BYTES = 32;
+export const OAUTH_STATE_COOKIE_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes
