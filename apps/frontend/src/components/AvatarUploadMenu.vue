@@ -1,46 +1,27 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+// Upload was removed from the user-facing app (out of scope for this
+// release) — this is now a read-only avatar+name popover. The component
+// keeps its name (AvatarUploadMenu) to avoid a churny rename across its
+// one call site (AppShell.vue); its old "upload" half (hidden file input,
+// Choose file/Upload buttons, handleFileChange/handleUpload) is gone.
+import { computed } from "vue";
 import { useAuthStore } from "../stores/auth.store.js";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
-import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
-// avatarUrl is a path relative to the backend's origin, not the frontend's
-// — same VITE_API_URL-minus-/api trick used in SidebarNav.vue.
+// avatarUrl is USUALLY a path relative to the backend's origin, but Google
+// Sign-In writes an ABSOLUTE googleusercontent.com URL into the same field
+// — see SidebarNav.vue's avatarSrc for the full explanation. Same fix here.
 const authStore = useAuthStore();
 const API_ORIGIN = (import.meta.env.VITE_API_URL as string).replace(
   /\/api\/?$/,
   "",
 );
-const avatarSrc = computed(() =>
-  authStore.user?.avatarUrl ? `${API_ORIGIN}${authStore.user.avatarUrl}` : null,
-);
-
-// moved verbatim from DashboardView.vue's old avatar card — same
-// selectedFile/isUploading/handleFileChange/handleUpload logic, same
-// authStore.updateAvatar() call, just relocated and restyled.
-const selectedFile = ref<File | null>(null);
-const isUploading = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
-
-function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  selectedFile.value = input.files?.[0] ?? null;
-}
-
-async function handleUpload() {
-  if (!selectedFile.value) return;
-  isUploading.value = true;
-  try {
-    await authStore.updateAvatar(selectedFile.value);
-    selectedFile.value = null;
-    if (fileInputRef.value) fileInputRef.value.value = "";
-  } catch {
-    // authStore.error already set
-  } finally {
-    isUploading.value = false;
-  }
-}
+const avatarSrc = computed(() => {
+  const url = authStore.user?.avatarUrl;
+  if (!url) return null;
+  return /^https?:\/\//.test(url) ? url : `${API_ORIGIN}${url}`;
+});
 </script>
 
 <template>
@@ -65,44 +46,6 @@ async function handleUpload() {
         </Avatar>
         <p class="text-sm font-medium">{{ authStore.user?.name }}</p>
       </div>
-
-      <!-- hidden native file input, triggered by a styled Button — shadcn's
-      Input can't be used here: its template always has v-model on the
-      rendered <input>, and Vue's runtime v-model warns for type="file"
-      regardless of whether modelValue is bound. Same reasoning the old
-      DashboardView.vue avatar card already documented. -->
-      <input
-        ref="fileInputRef"
-        type="file"
-        accept="image/*"
-        class="hidden"
-        :disabled="isUploading"
-        @change="handleFileChange"
-      />
-      <div class="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          :disabled="isUploading"
-          @click="fileInputRef?.click()"
-        >
-          Choose file
-        </Button>
-        <span class="text-xs text-muted-foreground truncate">
-          {{ selectedFile?.name ?? "No file chosen" }}
-        </span>
-      </div>
-
-      <Button
-        type="button"
-        size="sm"
-        class="w-full"
-        :disabled="!selectedFile || isUploading"
-        @click="handleUpload"
-      >
-        {{ isUploading ? "Uploading..." : "Upload" }}
-      </Button>
     </PopoverContent>
   </Popover>
 </template>

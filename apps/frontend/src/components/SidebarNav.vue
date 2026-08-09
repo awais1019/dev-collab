@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.store.js";
 import Logo from "./Logo.vue";
@@ -24,20 +24,34 @@ const emit = defineEmits<{
 const router = useRouter();
 const authStore = useAuthStore();
 
-// avatarUrl is a path relative to the backend's origin, not the frontend's
-// — same VITE_API_URL-minus-/api trick as DashboardView.vue's avatar upload.
+// avatarUrl is USUALLY a path relative to the backend's origin (locally
+// uploaded avatars — same VITE_API_URL-minus-/api trick used elsewhere),
+// but Google Sign-In writes an ABSOLUTE googleusercontent.com URL directly
+// into the same field (auth.service.ts's googleAuthCallback). Prefixing
+// unconditionally rendered every Google user's avatar as
+// "http://localhost:4000https://lh3.googleusercontent.com/..." — only
+// prefix when it isn't already an absolute URL.
 const API_ORIGIN = (import.meta.env.VITE_API_URL as string).replace(
   /\/api\/?$/,
   "",
 );
-const avatarSrc = computed(() =>
-  authStore.user?.avatarUrl ? `${API_ORIGIN}${authStore.user.avatarUrl}` : null,
-);
+const avatarSrc = computed(() => {
+  const url = authStore.user?.avatarUrl;
+  if (!url) return null;
+  return /^https?:\/\//.test(url) ? url : `${API_ORIGIN}${url}`;
+});
 
+const loggingOut = ref(false);
 async function handleLogout() {
-  await authStore.logout();
-  emit("navigate");
-  router.push("/login");
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await authStore.logout();
+    emit("navigate");
+    router.push("/login");
+  } finally {
+    loggingOut.value = false;
+  }
 }
 
 const linkClass =
@@ -100,7 +114,7 @@ const linkClass =
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" class="w-56">
-          <DropdownMenuItem @click="handleLogout">
+          <DropdownMenuItem :disabled="loggingOut" @click="handleLogout">
             <LogOutIcon class="size-4" />
             Log out
           </DropdownMenuItem>

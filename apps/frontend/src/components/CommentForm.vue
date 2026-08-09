@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { createCommentSchema } from "@dev-collab/shared";
 import { useCommentStore } from "../stores/comment.store.js";
 import { Button } from "./ui/button";
@@ -18,6 +18,13 @@ const body = ref("");
 const validationError = ref<string | null>(null);
 const isSubmitting = ref(false);
 
+// previously set on failure (comment.store.ts) but never read anywhere —
+// a failed POST was completely silent despite the stale comment below
+// claiming it was "shown below".
+const serverError = computed(
+  () => commentStore.errorByTask[props.taskId] ?? null,
+);
+
 async function handleSubmit() {
   validationError.value = null;
 
@@ -35,7 +42,7 @@ async function handleSubmit() {
     body.value = "";
     emit("saved");
   } catch {
-    // commentStore.errorByTask already set, shown below
+    // commentStore.errorByTask already set — rendered via serverError below
   } finally {
     isSubmitting.value = false;
   }
@@ -55,9 +62,14 @@ async function handleSubmit() {
     <p v-if="validationError" class="text-destructive text-sm">
       {{ validationError }}
     </p>
+    <p v-else-if="serverError" class="text-destructive text-sm">
+      {{ serverError }}
+    </p>
 
-    <Button type="submit" size="sm" :disabled="isSubmitting">
-      {{ isSubmitting ? "Posting..." : "Post Comment" }}
-    </Button>
+    <div class="flex justify-end">
+      <Button type="submit" size="sm" :disabled="isSubmitting">
+        {{ isSubmitting ? "Posting..." : "Post Comment" }}
+      </Button>
+    </div>
   </form>
 </template>

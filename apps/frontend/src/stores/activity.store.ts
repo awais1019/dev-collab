@@ -56,6 +56,14 @@ export const useActivityStore = defineStore("activity", () => {
     }
   }
 
+  // called from authStore.logout() — see team.store.ts's reset().
+  function reset() {
+    activitiesByTask.value = {};
+    nextCursorByTask.value = {};
+    loadingByTask.value = {};
+    errorByTask.value = {};
+  }
+
   return {
     activitiesByTask,
     nextCursorByTask,
@@ -63,5 +71,6 @@ export const useActivityStore = defineStore("activity", () => {
     errorByTask,
     fetchActivity,
     loadMoreActivity,
+    reset,
   };
 });

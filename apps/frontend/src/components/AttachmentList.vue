@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { ref } from "vue";
+// Upload/delete controls were removed from the user-facing app (uploads
+// are out of scope for this release) — this is now a read-only viewer over
+// whatever attachments a task already has, with download still working.
+// The backend routes/model/tests are untouched; only this and
+// AttachmentUploadForm.vue (deleted) changed.
 import type { TTaskResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { useTaskStore } from "../stores/task.store.js";
-import ConfirmDialog from "./ConfirmDialog.vue";
 import { Button } from "./ui/button";
 import { FileIcon, DownloadIcon, PaperclipIcon } from "@lucide/vue";
 
 const props = defineProps<{
   task: TTaskResponse;
-  // passed down from the Task Detail page's own `canManage` computed —
-  // reused as-is, not re-derived here (same team-admin OR assignee OR
-  // project-owner rule).
-  canManage: boolean;
 }>();
 
 const teamStore = useTeamStore();
@@ -40,23 +39,6 @@ async function handleDownload(attachmentId: string, originalName: string) {
       attachmentId,
       originalName,
     );
-  } catch {
-    // taskStore.error already set
-  }
-}
-
-const pendingDeleteId = ref<string | null>(null);
-
-function requestDelete(attachmentId: string) {
-  pendingDeleteId.value = attachmentId;
-}
-
-async function confirmDelete() {
-  const attachmentId = pendingDeleteId.value;
-  pendingDeleteId.value = null;
-  if (!attachmentId) return;
-  try {
-    await taskStore.deleteAttachment(props.task._id, attachmentId);
   } catch {
     // taskStore.error already set
   }
@@ -97,16 +79,6 @@ async function confirmDelete() {
           <DownloadIcon class="size-3.5" />
           Download
         </Button>
-        <Button
-          v-if="canManage"
-          type="button"
-          variant="ghost"
-          size="xs"
-          class="text-destructive"
-          @click="requestDelete(attachment._id)"
-        >
-          Delete
-        </Button>
       </div>
     </div>
   </div>
@@ -117,11 +89,4 @@ async function confirmDelete() {
     <PaperclipIcon class="size-6 text-muted-foreground" />
     <p class="text-sm text-muted-foreground">No attachments uploaded yet.</p>
   </div>
-
-  <ConfirmDialog
-    :open="!!pendingDeleteId"
-    description="Delete this attachment?"
-    @update:open="(v) => !v && (pendingDeleteId = null)"
-    @confirm="confirmDelete"
-  />
 </template>

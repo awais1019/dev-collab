@@ -48,14 +48,25 @@ const filteredOptions = computed(() =>
 // Status/Priority inline editors' fire-on-interaction pattern. A failed
 // request just leaves currentTask.assignees (and thus these prop-bound
 // checkboxes) unchanged.
+//
+// `pending` guards against a real lost-update bug: `next` is computed from
+// `props.assignees`, which only updates once the PATCH resolves and
+// currentTask flows back down. Two quick clicks on different members
+// before the first request settles would both compute `next` off the SAME
+// stale array, so the second PATCH would silently overwrite the first.
+const pending = ref(false);
 async function toggle(userId: string) {
+  if (pending.value) return;
   const next = props.assignees.includes(userId)
     ? props.assignees.filter((id) => id !== userId)
     : [...props.assignees, userId];
+  pending.value = true;
   try {
     await taskStore.changeAssignees(props.taskId, next);
   } catch {
     // taskStore.error already set
+  } finally {
+    pending.value = false;
   }
 }
 </script>
@@ -89,6 +100,7 @@ async function toggle(userId: string) {
           <input
             type="checkbox"
             :checked="assignees.includes(member.id)"
+            :disabled="pending"
             @change="toggle(member.id)"
           />
           {{ member.name }}

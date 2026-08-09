@@ -94,6 +94,16 @@ export const useCommentStore = defineStore("comment", () => {
     }
   }
 
+  // called from authStore.logout() — see team.store.ts's reset(). Comments
+  // from a previous session's tasks would otherwise stay cached under
+  // those taskIds indefinitely (this store already never evicts keys).
+  function reset() {
+    commentsByTask.value = {};
+    nextCursorByTask.value = {};
+    loadingByTask.value = {};
+    errorByTask.value = {};
+  }
+
   return {
     commentsByTask,
     nextCursorByTask,
@@ -103,5 +113,6 @@ export const useCommentStore = defineStore("comment", () => {
     loadMoreComments,
     createComment,
     deleteComment,
+    reset,
   };
 });
