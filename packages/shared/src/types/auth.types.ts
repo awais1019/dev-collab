@@ -11,6 +11,13 @@ export type TAuthResponse = {
   accessToken: string;
 };
 
+// register no longer auto-issues tokens — an account must be
+// email-verified first, so this is all the client gets back.
+export type TRegisterResponse = {
+  message: string;
+  email: string;
+};
+
 export type TMeResponse = {
   user: TAuthUser;
 };

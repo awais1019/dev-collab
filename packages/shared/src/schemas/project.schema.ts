@@ -1,14 +1,25 @@
 import { z } from "zod";
+import { msg } from "./validation.messages.js";
+
+// reused by both create and update below (update just makes it optional)
+const projectTitleSchema = z
+  .string()
+  .min(2, msg.minLength("Project title", 2))
+  .max(150, msg.maxLength("Project title", 150));
+
+const projectDescriptionSchema = z
+  .string()
+  .max(2000, msg.maxLength("Description", 2000));
 
 export const createProjectSchema = z.object({
-  title: z.string().min(2).max(150),
-  description: z.string().max(2000).optional(),
+  title: projectTitleSchema,
+  description: projectDescriptionSchema.optional(),
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
 export const updateProjectSchema = z.object({
-  title: z.string().min(2).max(150).optional(),
-  description: z.string().max(2000).optional(),
+  title: projectTitleSchema.optional(),
+  description: projectDescriptionSchema.optional(),
 });
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
