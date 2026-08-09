@@ -50,13 +50,27 @@ async function toggleMemberRole(
   }
 }
 
+// `removeDialogOpen` is deliberately a SEPARATE ref from
+// `pendingRemoveUserId`, not derived from it (`:open="!!pendingRemoveUserId"`)
+// — that was the actual bug. Reka's AlertDialogAction has its own internal
+// close handler that fires the `update:open(false)` event BEFORE this
+// component's own `@click` handler runs (Vue merges fallthrough `on*`
+// listeners with the component's own listener first), so a `!v &&
+// (pendingRemoveUserId = null)` handler on `@update:open` wiped the id
+// before `confirmRemoveMember` ever read it — every removal silently
+// no-op'd on the `if (!userId) return` below, with no error since nothing
+// actually failed. Same fix shape TaskListView.vue's delete-task dialog
+// already uses safely.
+const removeDialogOpen = ref(false);
 const pendingRemoveUserId = ref<string | null>(null);
 
 function requestRemoveMember(userId: string) {
   pendingRemoveUserId.value = userId;
+  removeDialogOpen.value = true;
 }
 
 async function confirmRemoveMember() {
+  removeDialogOpen.value = false;
   const userId = pendingRemoveUserId.value;
   pendingRemoveUserId.value = null;
   if (!userId) return;
@@ -168,7 +182,11 @@ function memberUserId(member: TTeamResponse["members"][number]) {
                 }}
               </Button>
               <Button
-                v-if="isAdmin && memberUserId(member) !== authStore.user?.id"
+                v-if="
+                  isAdmin &&
+                  memberUserId(member) !== authStore.user?.id &&
+                  memberUserId(member) !== team.owner
+                "
                 type="button"
                 variant="ghost"
                 size="xs"
@@ -194,10 +212,9 @@ function memberUserId(member: TTeamResponse["members"][number]) {
     </div>
 
     <ConfirmDialog
-      :open="!!pendingRemoveUserId"
+      v-model:open="removeDialogOpen"
       description="Remove this member from the team?"
       confirm-text="Remove"
-      @update:open="(v) => !v && (pendingRemoveUserId = null)"
       @confirm="confirmRemoveMember"
     />
   </div>

@@ -157,7 +157,9 @@ export async function updateTeamName(
 // this team, excluding deactivated accounts (a can't-log-in account is a
 // pointless add — this is a new decision, not copied from admin.service.ts's
 // listUsers, which deliberately includes inactive users for a different
-// reason: reactivating them). Small, non-paginated result set (capped at
+// reason: reactivating them) and excluding unverified accounts (addMember
+// rejects them too — filtering here just keeps them out of the picker in
+// the first place). Small, non-paginated result set (capped at
 // 20) — same "small bounded list" reasoning listMyTeams already used for
 // Teams itself, not cursor machinery.
 export async function listEligibleMembers(
@@ -169,6 +171,7 @@ export async function listEligibleMembers(
   const filter: Record<string, unknown> = {
     _id: { $nin: existingMemberIds },
     isActive: true,
+    isEmailVerified: true,
   };
   if (search) {
     const pattern = { $regex: escapeRegExp(search), $options: "i" };
@@ -191,10 +194,32 @@ export async function addMember(
   team: HydratedDocument<TTeam>,
   userId: string,
   role: "admin" | "member",
+  requestingUserId: string,
 ) {
+  // minting another team admin is owner-only — same reasoning/comment
+  // style as updateMemberRole below: requireTeamRole('admin') at the
+  // route only proves the caller is *an* admin, not the owner, so any
+  // admin submitting role:"admin" here would otherwise be able to
+  // promote an arbitrary user without ever going through
+  // updateMemberRole's owner-only gate.
+  if (role === "admin" && team.owner.toString() !== requestingUserId) {
+    throw new AppError("Only the team owner can add a member as admin", 403);
+  }
+
   const userToAdd = await User.findById(userId);
   if (!userToAdd) {
     throw new AppError("User not found", 404);
+  }
+
+  // team membership implies real collaboration access (viewing/creating
+  // tasks, comments, etc.) — an unverified email means the account isn't
+  // confirmed to belong to whoever registered it, so it shouldn't be
+  // addable even by direct API call with a raw user id.
+  if (!userToAdd.isEmailVerified) {
+    throw new AppError(
+      "User must verify their email address before being added to a team",
+      400,
+    );
   }
 
   const alreadyMember = team.members.some(
@@ -232,6 +257,15 @@ export async function removeMember(
   );
   if (!targetMembership) {
     throw new AppError("User is not a member of this team", 404);
+  }
+
+  // the owner must stay a member — otherwise team.owner points at a
+  // non-member who can never again pass requireTeamRole, permanently
+  // orphaning the owner-only endpoints (updateMemberRole, deleteTeam).
+  // Previously only self-removal was blocked, so a second admin could
+  // evict the owner whenever adminCount > 1.
+  if (targetUserId === team.owner.toString()) {
+    throw new AppError("The team owner cannot be removed from the team", 403);
   }
 
   if (targetMembership.role === "admin") {

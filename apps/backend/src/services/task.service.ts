@@ -154,6 +154,7 @@ function assertAssigneesAreTeamMembers(
 
 export async function createTask(
   projectId: string,
+  project: HydratedDocument<TProject>,
   team: HydratedDocument<TTeam>,
   input: {
     title: string;
@@ -165,6 +166,11 @@ export async function createTask(
   requestingUserId: string,
 ) {
   if (input.assignees?.length) {
+    // assigning at creation time is the same privileged action as
+    // updateTaskAssignees — gate it the same way, before the membership
+    // check (403 before 400: don't tell an unauthorized caller whether
+    // their target is a valid team member).
+    assertCanAdministerTask(project, team, requestingUserId);
     assertAssigneesAreTeamMembers(input.assignees, team);
   }
 
@@ -190,6 +196,19 @@ export async function createTask(
     metadata: {},
   });
 
+  // mirrors updateTaskAssignees: assigning someone notifies them, enqueued
+  // after the DB writes (BullMQ isn't transactional with Mongo). At
+  // creation there's no previous assignee set to diff against — every
+  // assignee is new. No self-exclusion, matching updateTaskAssignees
+  // (createComment excludes the author; assignment notifications don't).
+  for (const recipientId of input.assignees ?? []) {
+    await enqueueNotification("task_assigned", {
+      recipientId,
+      taskId: task._id.toString(),
+      assignedBy: requestingUserId,
+    });
+  }
+
   return task;
 }
 
@@ -198,11 +217,11 @@ export async function getTaskById(task: HydratedDocument<TTask>) {
   return task;
 }
 
-// edit/delete gate — team-admin OR an assignee of this task OR the parent
+// edit gate — team-admin OR an assignee of this task OR the parent
 // project's owner. Deliberately an OR, same shape as project.service.ts's
-// assertCanManageProject. Status changes and assignee changes stay open to
-// any team member (requireTaskAccess already covers that) — this check is
-// only called from updateTask/deleteTask.
+// assertCanManageProject. Status changes stay open to any team member
+// (requireTaskAccess already covers that). Called from updateTask and
+// deleteAttachment.
 function assertCanManageTask(
   task: HydratedDocument<TTask>,
   project: HydratedDocument<TProject>,
@@ -221,6 +240,33 @@ function assertCanManageTask(
   if (!isTeamAdmin && !isAssignee && !isProjectOwner) {
     throw new AppError(
       "Only a team admin, an assignee, or the project owner can modify this task",
+      403,
+    );
+  }
+}
+
+// administer gate — team-admin OR the parent project's owner. Deliberately
+// omits assertCanManageTask's isAssignee branch: assignment is now an
+// admin-only action (see updateTaskAssignees/createTask below), so letting
+// an assignee reassign or delete would reopen a self-assign-then-escalate
+// path (a plain member assigns themselves via updateTaskAssignees, which
+// then satisfies assertCanManageTask's isAssignee branch and grants edit/
+// delete). Called from createTask (only when assignees are supplied),
+// updateTaskAssignees, and deleteTask.
+function assertCanAdministerTask(
+  project: HydratedDocument<TProject>,
+  team: HydratedDocument<TTeam>,
+  requestingUserId: string,
+) {
+  const membership = team.members.find(
+    (m) => m.user.toString() === requestingUserId,
+  );
+  const isTeamAdmin = membership?.role === "admin";
+  const isProjectOwner = project.owner.toString() === requestingUserId;
+
+  if (!isTeamAdmin && !isProjectOwner) {
+    throw new AppError(
+      "Only a team admin or the project owner can assign or delete this task",
       403,
     );
   }
@@ -307,10 +353,15 @@ export async function updateTaskStatus(
 
 export async function updateTaskAssignees(
   task: HydratedDocument<TTask>,
+  project: HydratedDocument<TProject>,
   assignees: string[],
   team: HydratedDocument<TTeam>,
   requestingUserId: string,
 ) {
+  // team-admin OR project-owner only — was previously open to any team
+  // member, which let a plain member self-assign and, via
+  // assertCanManageTask's isAssignee branch, escalate to edit/delete.
+  assertCanAdministerTask(project, team, requestingUserId);
   assertAssigneesAreTeamMembers(assignees, team);
 
   // snapshot before the transaction mutates task.assignees in place — needed
@@ -368,7 +419,10 @@ export async function deleteTask(
   team: HydratedDocument<TTeam>,
   requestingUserId: string,
 ) {
-  assertCanManageTask(task, project, team, requestingUserId);
+  // team-admin OR project-owner only — was previously assertCanManageTask
+  // (which also allows an assignee), reopening the same self-assign
+  // escalation updateTaskAssignees now closes.
+  assertCanAdministerTask(project, team, requestingUserId);
   // tasks have no soft-delete rule (unlike Projects) — hard delete
   await task.deleteOne();
 }
@@ -429,9 +483,10 @@ export async function deleteAttachment(
   attachmentId: string,
   requestingUserId: string,
 ) {
-  // reuses the exact same OR rule as updateTask/deleteTask — an attachment
-  // is part of the Task document itself, not a personal remark like a
-  // Comment, so it gets Task's manage rule, not a narrower one.
+  // reuses the same OR rule as updateTask (team-admin, assignee, or
+  // project owner) — an attachment is part of the Task document itself,
+  // not a personal remark like a Comment, so it gets Task's edit rule, not
+  // the stricter admin-only administer rule deleteTask uses.
   assertCanManageTask(task, project, team, requestingUserId);
 
   const attachment = getAttachment(task, attachmentId);

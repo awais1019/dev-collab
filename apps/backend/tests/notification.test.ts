@@ -2,6 +2,8 @@ import { jest } from "@jest/globals";
 import request from "supertest";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
+import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 import { notificationQueue } from "../src/jobs/queues/notification.queue.js";
 import { Notification } from "../src/models/notification.model.js";
 
@@ -19,10 +21,23 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
 }
 
 async function createTeam(token: string, name: string) {
@@ -144,6 +159,47 @@ describe("Notifications — enqueue triggers", () => {
       commentId: commentRes.body.comment._id,
       authorId: memberAId,
     });
+  });
+
+  it("enqueues task_assigned for every assignee provided at creation time, and nothing for an unassigned create", async () => {
+    const { token: ownerToken, userId: ownerId } =
+      await registerUser("owner6@example.com");
+    const { userId: memberAId } = await registerUser("membera6@example.com");
+    const { userId: memberBId } = await registerUser("memberb6@example.com");
+    const team = await createTeam(ownerToken, "Team 6");
+    await addMember(ownerToken, team._id, memberAId);
+    await addMember(ownerToken, team._id, memberBId);
+    const project = await createProject(ownerToken, team._id, "Project D");
+
+    const addSpy = jest
+      .spyOn(notificationQueue, "add")
+      .mockResolvedValue({} as any);
+
+    const res = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "Task D", assignees: [memberAId, memberBId] });
+    expect(res.status).toBe(201);
+
+    const calls = addCallsFor(addSpy, "task_assigned");
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      recipientId: memberAId,
+      taskId: res.body.task._id,
+      assignedBy: ownerId,
+    });
+    expect(calls[1]).toMatchObject({
+      recipientId: memberBId,
+      taskId: res.body.task._id,
+      assignedBy: ownerId,
+    });
+
+    addSpy.mockClear();
+    await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "No assignees" });
+    expect(addCallsFor(addSpy, "task_assigned")).toHaveLength(0);
   });
 });
 

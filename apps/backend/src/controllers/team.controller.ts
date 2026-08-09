@@ -80,6 +80,7 @@ export async function addMember(
       req.team!,
       req.body.userId,
       req.body.role,
+      req.user!.userId,
     );
     res.status(201).json({ team });
   } catch (err) {
