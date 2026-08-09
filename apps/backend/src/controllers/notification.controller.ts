@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import * as notificationService from "../services/notification.service.js";
+import type { CursorQueryInput } from "@dev-collab/shared";
 
 export async function listNotifications(
   req: Request,
@@ -7,8 +8,8 @@ export async function listNotifications(
   next: NextFunction,
 ) {
   try {
-    const cursor = req.query.cursor as string | undefined;
-    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    // validate(cursorQuerySchema, "query") already coerced/rejected these
+    const { cursor, limit } = req.query as unknown as CursorQueryInput;
     const { notifications, nextCursor } =
       await notificationService.listNotifications(
         req.user!.userId,

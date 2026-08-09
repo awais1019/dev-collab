@@ -5,7 +5,7 @@ import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { requireTaskAccess } from "../middlewares/requireTaskAccess.js";
 import { requireCommentAccess } from "../middlewares/requireCommentAccess.js";
 
-import { createCommentSchema } from "@dev-collab/shared";
+import { createCommentSchema, cursorQuerySchema } from "@dev-collab/shared";
 
 // mounted at /api/tasks/:taskId/comments
 export const taskCommentsRouter = Router({ mergeParams: true });
@@ -13,6 +13,7 @@ taskCommentsRouter.use(authMiddleware);
 taskCommentsRouter.get(
   "/",
   requireTaskAccess("admin", "member"),
+  validate(cursorQuerySchema, "query"),
   commentController.listTaskComments,
 );
 taskCommentsRouter.post(

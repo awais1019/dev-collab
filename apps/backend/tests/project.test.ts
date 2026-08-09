@@ -1,6 +1,8 @@
 import request from "supertest";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
+import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 
 beforeAll(async () => {
   await connectTestDB();
@@ -15,10 +17,23 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
 }
 
 async function createTeam(token: string, name: string) {

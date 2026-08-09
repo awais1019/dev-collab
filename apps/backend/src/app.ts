@@ -18,10 +18,20 @@ import { adminRouter } from "./routes/admin.routes.js";
 
 const app = express();
 
+// Required behind any reverse proxy (every PaaS deploy target) — without
+// this, express-rate-limit keys every request off the proxy's IP instead of
+// the real client's, collapsing all users into one shared bucket on
+// /login etc. Trusting one hop is the standard single-proxy setting.
+app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: "http://localhost:5173", // your Vite dev server's origin
+    // FRONTEND_URL is already used for OAuth redirects and email links
+    // (auth.controller.ts, email.service.ts) — reused here instead of the
+    // previous hardcoded localhost origin, which blocked every real
+    // browser request once deployed.
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
     credentials: true,
   }),
 );
@@ -45,7 +55,7 @@ app.use(mongoSanitize());
 // stricter default.
 app.use(
   "/uploads/avatars",
-  (req, res, next) => {
+  (_req, res, next) => {
     res.set("Cross-Origin-Resource-Policy", "cross-origin");
     next();
   },
@@ -66,6 +76,11 @@ app.use("/api/notifications", notificationsRouter);
 app.use("/api/admin", adminRouter);
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
+});
+// unmatched API paths would otherwise fall through to Express's default
+// HTML "Cannot GET /x" body — every other response in this API is JSON.
+app.use((_req, res) => {
+  res.status(404).json({ error: "Not found" });
 });
 app.use(errorHandler);
 
