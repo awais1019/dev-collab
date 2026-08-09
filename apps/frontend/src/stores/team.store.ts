@@ -19,14 +19,23 @@ import {
 } from "../services/team.service.js";
 import { useAuthStore } from "./auth.store.js";
 
+// the store's own default when a caller omits pageSize — see fetchTeams'
+// reset-not-preserve comment below for why this needs a name.
+const DEFAULT_PAGE_SIZE = 20;
+
 export const useTeamStore = defineStore("team", () => {
   const teams = ref<TTeamListItemResponse[]>([]);
   const total = ref(0);
   const page = ref(1);
-  const pageSize = ref(20);
+  const pageSize = ref(DEFAULT_PAGE_SIZE);
   const currentTeam = ref<TTeamResponse | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
+  // starts false so views can gate their skeleton on `loading || !hasLoaded`
+  // — loading alone starts false too, and onMounted fires after the first
+  // render, so a plain `v-if="loading"` briefly renders the EMPTY state
+  // first (e.g. "You're not part of any teams yet.") before the skeleton.
+  const hasLoaded = ref(false);
   // remembers the last search/pageSize/sort used, so create/update/delete
   // can refetch the current page+filter+sort instead of hand-mutating the
   // array — optimistic array surgery doesn't compose safely with a
@@ -62,7 +71,12 @@ export const useTeamStore = defineStore("team", () => {
     lastSearch = opts?.search;
     if (opts?.sortBy) lastSortBy = opts.sortBy;
     if (opts?.sortOrder) lastSortOrder = opts.sortOrder;
-    if (opts?.pageSize) pageSize.value = opts.pageSize;
+    // reset, don't preserve — an omitted pageSize means "this view's
+    // default," not "whatever the last view asked for." Dashboard's team
+    // picker requests pageSize:100; without this reset, TeamListView's own
+    // mount fetch (which omits pageSize) silently inherited 100 and its
+    // Pagination control (gated on total > pageSize) stopped appearing.
+    pageSize.value = opts?.pageSize ?? DEFAULT_PAGE_SIZE;
     try {
       const res = await fetchTeamsRequest({
         search: opts?.search,
@@ -81,21 +95,35 @@ export const useTeamStore = defineStore("team", () => {
       toast.error(message);
     } finally {
       loading.value = false;
+      hasLoaded.value = true;
     }
   }
 
   // re-fetches the current page+search+sort — see the note above
   // `lastSearch`.
-  function refetchCurrentPage() {
-    return fetchTeams({
+  async function refetchCurrentPage() {
+    const opts = {
       search: lastSearch,
-      page: page.value,
+      pageSize: pageSize.value,
       sortBy: lastSortBy,
       sortOrder: lastSortOrder,
-    });
+    };
+    await fetchTeams({ ...opts, page: page.value });
+    // deleting the last item on a page past the first leaves that page
+    // beyond the end of the list — the server echoes back the requested
+    // page with an empty array, so the view would render its "nothing
+    // yet" empty state even though earlier pages still have data. Clamp
+    // and fetch once more. fetchTeams never clamps on its own, so this
+    // can't recurse.
+    const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value));
+    if (page.value > lastPage) await fetchTeams({ ...opts, page: lastPage });
   }
 
   async function fetchTeamById(id: string) {
+    // navigating between two teams' pages otherwise keeps the PREVIOUS
+    // team's name/members on screen while the new one loads, since the
+    // loading guard elsewhere is `loading && !currentTeam`.
+    if (currentTeam.value?._id !== id) currentTeam.value = null;
     loading.value = true;
     error.value = null;
     try {
@@ -107,6 +135,20 @@ export const useTeamStore = defineStore("team", () => {
     } finally {
       loading.value = false;
     }
+  }
+
+  // called from authStore.logout() — without this, teams/currentTeam from
+  // the previous session stay populated until a view happens to refetch,
+  // so logging in as a different user briefly shows the last user's teams.
+  function reset() {
+    teams.value = [];
+    total.value = 0;
+    page.value = 1;
+    pageSize.value = DEFAULT_PAGE_SIZE;
+    currentTeam.value = null;
+    loading.value = false;
+    error.value = null;
+    hasLoaded.value = false;
   }
 
   async function createTeam(input: CreateTeamInput) {
@@ -221,6 +263,7 @@ export const useTeamStore = defineStore("team", () => {
     currentTeam,
     loading,
     error,
+    hasLoaded,
     currentUserRoleInCurrentTeam,
     fetchTeams,
     fetchTeamById,
@@ -230,5 +273,6 @@ export const useTeamStore = defineStore("team", () => {
     addMember,
     removeMember,
     updateMemberRole,
+    reset,
   };
 });

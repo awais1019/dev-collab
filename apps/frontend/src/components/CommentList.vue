@@ -57,13 +57,20 @@ function canDelete(authorId: string) {
   );
 }
 
+// see TeamMemberList.vue's removeDialogOpen for why this is a separate ref
+// from pendingDeleteId rather than `:open="!!pendingDeleteId"` — that
+// pattern silently drops the confirm action (reka's own close handler
+// fires before this component's, wiping the id first). Same bug, same fix.
+const deleteDialogOpen = ref(false);
 const pendingDeleteId = ref<string | null>(null);
 
 function requestDelete(commentId: string) {
   pendingDeleteId.value = commentId;
+  deleteDialogOpen.value = true;
 }
 
 async function confirmDelete() {
+  deleteDialogOpen.value = false;
   const commentId = pendingDeleteId.value;
   pendingDeleteId.value = null;
   if (!commentId) return;
@@ -161,13 +168,12 @@ function relativeTime(iso: string): string {
       :disabled="loading"
       @click="loadMore"
     >
-      {{ loading ? "Loading..." : "Load older comments" }}
+      {{ loading ? "Loading..." : "Load newer comments" }}
     </Button>
 
     <ConfirmDialog
-      :open="!!pendingDeleteId"
+      v-model:open="deleteDialogOpen"
       description="Delete this comment?"
-      @update:open="(v) => !v && (pendingDeleteId = null)"
       @confirm="confirmDelete"
     />
   </div>

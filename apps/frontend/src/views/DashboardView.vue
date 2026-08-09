@@ -15,6 +15,7 @@ import { Input } from "../components/ui/input";
 import StatGridSkeleton from "../components/skeletons/StatGridSkeleton.vue";
 import ChartSkeleton from "../components/skeletons/ChartSkeleton.vue";
 import TableSkeleton from "../components/skeletons/TableSkeleton.vue";
+import ErrorState from "../components/ErrorState.vue";
 import {
   Popover,
   PopoverContent,
@@ -44,26 +45,37 @@ const teamStore = useTeamStore();
 // so this is analytics + quick links only, not a full activity dashboard.
 const analytics = ref<TAnalyticsResponse | null>(null);
 const analyticsLoading = ref(false);
+// previously only toasted — the whole analytics section had no v-else after
+// `v-else-if="analytics"`, so a failed fetch just rendered nothing.
+const analyticsError = ref<string | null>(null);
 
 async function loadAnalytics(teamId: string) {
   analyticsLoading.value = true;
+  analyticsError.value = null;
   try {
     analytics.value = await fetchTeamAnalyticsRequest(teamId);
   } catch (err: any) {
     const message = err.response?.data?.error ?? "Failed to load analytics";
+    analyticsError.value = message;
     toast.error(message);
   } finally {
     analyticsLoading.value = false;
   }
 }
 
+function retryAnalytics() {
+  if (teamStore.currentTeam) loadAnalytics(teamStore.currentTeam._id);
+}
+
 onMounted(async () => {
-  if (teamStore.teams.length === 0) {
-    // the team picker above filters teamStore.teams client-side (small
-    // list), so it needs the effectively-full set, not the store's normal
-    // default page size — a generous pageSize keeps that assumption valid.
-    await teamStore.fetchTeams({ pageSize: 100 });
-  }
+  // the team picker above filters teamStore.teams client-side (small
+  // list), so it needs the effectively-full set, not the store's normal
+  // default page size — a generous pageSize keeps that assumption valid.
+  // Always fetch (no `teams.length === 0` guard): the store now resets
+  // pageSize to its own default whenever a caller omits it, so a prior
+  // visit to e.g. Teams (search or page 2+) would otherwise leave this
+  // picker holding a stale, possibly filtered/partial list.
+  await teamStore.fetchTeams({ pageSize: 100 });
   if (teamStore.currentTeam) {
     await loadAnalytics(teamStore.currentTeam._id);
   }
@@ -173,7 +185,13 @@ async function selectTeam(teamId: string) {
           <Card class="p-4"><TableSkeleton :columns="4" :rows="3" /></Card>
         </div>
 
-        <div v-else-if="analytics" class="space-y-6">
+        <ErrorState
+          v-else-if="!analytics"
+          :message="analyticsError"
+          @retry="retryAnalytics"
+        />
+
+        <div v-else class="space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-1">
