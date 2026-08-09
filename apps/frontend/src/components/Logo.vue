@@ -22,7 +22,7 @@ const props = withDefaults(
 // height-only — the lockup is a wide, non-square graphic (icon + baked-in
 // wordmark), so width must scale automatically (w-auto) rather than being
 // forced equal to height the way the old inline-SVG size-* classes did.
-const HEIGHT_CLASSES = { sm: "h-5", md: "h-7", lg: "h-10" } as const;
+const HEIGHT_CLASSES = { sm: "h-5", md: "h-7", lg: "h-12" } as const;
 
 const src = computed(() =>
   props.variant === "icon" ? iconIndigo : lockupLight,
