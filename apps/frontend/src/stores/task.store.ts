@@ -15,14 +15,17 @@ import {
   changeStatusRequest,
   changeAssigneesRequest,
   deleteTaskRequest,
-  uploadAttachmentRequest,
-  deleteAttachmentRequest,
   downloadAttachmentRequest,
 } from "../services/task.service.js";
 
 type SortBy = "title" | "priority" | "dueDate" | "createdAt";
 type SortOrder = "asc" | "desc";
 type StatusFilter = "todo" | "in-progress" | "done";
+
+// the store's own default when a caller omits pageSize — see fetchTasks'
+// reset-not-preserve comment below for why this needs a name. TaskBoard
+// deliberately passes its own 100 to request "everything."
+const DEFAULT_PAGE_SIZE = 20;
 
 export const useTaskStore = defineStore("task", () => {
   // list-item shape — feeds BOTH TaskBoard (Kanban) and TaskListView
@@ -32,10 +35,12 @@ export const useTaskStore = defineStore("task", () => {
   const tasks = ref<TTaskListItemResponse[]>([]);
   const total = ref(0);
   const page = ref(1);
-  const pageSize = ref(20);
+  const pageSize = ref(DEFAULT_PAGE_SIZE);
   const currentTask = ref<TTaskResponse | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
+  // see team.store.ts's hasLoaded for why this exists.
+  const hasLoaded = ref(false);
 
   // remembers the last fetch's project+search+sort+status, so mutations
   // (create/update/status/assignees/delete/attachments) can refetch the
@@ -70,7 +75,12 @@ export const useTaskStore = defineStore("task", () => {
     if (opts?.sortBy) lastSortBy = opts.sortBy;
     if (opts?.sortOrder) lastSortOrder = opts.sortOrder;
     lastStatus = opts?.status;
-    if (opts?.pageSize) pageSize.value = opts.pageSize;
+    // reset, don't preserve — an omitted pageSize means "this view's
+    // default," not "whatever the last view asked for." TaskBoard
+    // requests pageSize:100; without this reset, TaskListView's own
+    // fetches (which omit pageSize) silently inherited 100 and its
+    // Pagination control (gated on total > pageSize) stopped appearing.
+    pageSize.value = opts?.pageSize ?? DEFAULT_PAGE_SIZE;
     try {
       const res = await fetchTasksRequest(projectId, {
         search: opts?.search,
@@ -90,23 +100,38 @@ export const useTaskStore = defineStore("task", () => {
       toast.error(message);
     } finally {
       loading.value = false;
+      hasLoaded.value = true;
     }
   }
 
   // re-fetches the current project+page+search+sort+status — see the note
   // above `lastProjectId`.
-  function refetchCurrentPage() {
-    if (!lastProjectId) return Promise.resolve();
-    return fetchTasks(lastProjectId, {
+  async function refetchCurrentPage() {
+    const projectId = lastProjectId;
+    if (!projectId) return;
+    const opts = {
       search: lastSearch,
-      page: page.value,
+      pageSize: pageSize.value,
       sortBy: lastSortBy,
       sortOrder: lastSortOrder,
       status: lastStatus,
-    });
+    };
+    await fetchTasks(projectId, { ...opts, page: page.value });
+    // see team.store.ts's identical clamp for why — deleting the last
+    // task on a page past the first would otherwise leave that page empty
+    // even though earlier pages still have data. Also keeps TaskBoard's
+    // 100-row "everything" view from collapsing to 20 after a mutation,
+    // since pageSize is now passed through explicitly above.
+    const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value));
+    if (page.value > lastPage)
+      await fetchTasks(projectId, { ...opts, page: lastPage });
   }
 
   async function fetchTaskById(id: string) {
+    // navigating task A -> task B otherwise keeps A's title/status/
+    // priority/assignees/comments/attachments on screen while B loads,
+    // since the loading guard elsewhere is `loading && !currentTask`.
+    if (currentTask.value?._id !== id) currentTask.value = null;
     loading.value = true;
     error.value = null;
     try {
@@ -207,40 +232,11 @@ export const useTaskStore = defineStore("task", () => {
     }
   }
 
-  async function uploadAttachment(taskId: string, file: File) {
-    error.value = null;
-    try {
-      const updated = await uploadAttachmentRequest(taskId, file);
-      syncCurrentTask(updated);
-      await refetchCurrentPage();
-      toast.success("Attachment uploaded");
-      return updated;
-    } catch (err: any) {
-      const message =
-        err.response?.data?.error ?? "Failed to upload attachment";
-      error.value = message;
-      toast.error(message);
-      throw err;
-    }
-  }
-
-  async function deleteAttachment(taskId: string, attachmentId: string) {
-    error.value = null;
-    try {
-      const updated = await deleteAttachmentRequest(taskId, attachmentId);
-      syncCurrentTask(updated);
-      await refetchCurrentPage();
-      toast.success("Attachment deleted");
-      return updated;
-    } catch (err: any) {
-      const message =
-        err.response?.data?.error ?? "Failed to delete attachment";
-      error.value = message;
-      toast.error(message);
-      throw err;
-    }
-  }
-
+  // upload/delete removed from the user-facing app (out of scope for this
+  // release) — downloadAttachment is all that remains, for whatever
+  // attachments a task already has. The backend routes/service still
+  // support upload/delete (tests/upload.test.ts stays green); nothing in
+  // the UI calls them anymore.
   async function downloadAttachment(
     taskId: string,
     attachmentId: string,
@@ -264,6 +260,18 @@ export const useTaskStore = defineStore("task", () => {
     }
   }
 
+  // called from authStore.logout() — see team.store.ts's reset().
+  function reset() {
+    tasks.value = [];
+    total.value = 0;
+    page.value = 1;
+    pageSize.value = DEFAULT_PAGE_SIZE;
+    currentTask.value = null;
+    loading.value = false;
+    error.value = null;
+    hasLoaded.value = false;
+  }
+
   return {
     tasks,
     total,
@@ -272,6 +280,7 @@ export const useTaskStore = defineStore("task", () => {
     currentTask,
     loading,
     error,
+    hasLoaded,
     fetchTasks,
     refetchCurrentPage,
     fetchTaskById,
@@ -280,8 +289,7 @@ export const useTaskStore = defineStore("task", () => {
     changeStatus,
     changeAssignees,
     deleteTask,
-    uploadAttachment,
-    deleteAttachment,
     downloadAttachment,
+    reset,
   };
 });

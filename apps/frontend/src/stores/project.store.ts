@@ -18,14 +18,23 @@ import {
 type SortBy = "title" | "createdAt" | "taskCount";
 type SortOrder = "asc" | "desc";
 
+// the store's own default when a caller omits pageSize — see
+// fetchTeamProjects' reset-not-preserve comment below for why this needs
+// a name.
+const DEFAULT_PAGE_SIZE = 20;
+
 export const useProjectStore = defineStore("project", () => {
   const projects = ref<TProjectListItemResponse[]>([]);
   const total = ref(0);
   const page = ref(1);
-  const pageSize = ref(20);
+  const pageSize = ref(DEFAULT_PAGE_SIZE);
   const currentProject = ref<TProjectResponse | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
+  // see team.store.ts's hasLoaded for why this exists — prevents the empty
+  // state ("No team selected."/"No projects yet.") from flashing before the
+  // skeleton on first paint.
+  const hasLoaded = ref(false);
 
   // NOTE: no "current user role" computed here — permission checks reuse
   // teamStore.currentUserRoleInCurrentTeam, this store doesn't re-derive it.
@@ -60,7 +69,10 @@ export const useProjectStore = defineStore("project", () => {
     if (opts?.sortOrder) lastSortOrder = opts.sortOrder;
     if (opts?.includeArchived !== undefined)
       lastIncludeArchived = opts.includeArchived;
-    if (opts?.pageSize) pageSize.value = opts.pageSize;
+    // reset, don't preserve — an omitted pageSize means "this view's
+    // default," not "whatever the last view asked for." See
+    // team.store.ts's identical comment for the concrete bug this fixes.
+    pageSize.value = opts?.pageSize ?? DEFAULT_PAGE_SIZE;
     try {
       const res = await fetchTeamProjectsRequest(teamId, {
         search: opts?.search,
@@ -80,23 +92,35 @@ export const useProjectStore = defineStore("project", () => {
       toast.error(message);
     } finally {
       loading.value = false;
+      hasLoaded.value = true;
     }
   }
 
   // re-fetches the current team+page+search+sort+archived filter — see the
   // note above `lastTeamId`.
-  function refetchCurrentPage() {
-    if (!lastTeamId) return Promise.resolve();
-    return fetchTeamProjects(lastTeamId, {
+  async function refetchCurrentPage() {
+    const teamId = lastTeamId;
+    if (!teamId) return;
+    const opts = {
       search: lastSearch,
-      page: page.value,
+      pageSize: pageSize.value,
       sortBy: lastSortBy,
       sortOrder: lastSortOrder,
       includeArchived: lastIncludeArchived,
-    });
+    };
+    await fetchTeamProjects(teamId, { ...opts, page: page.value });
+    // see team.store.ts's identical clamp for why — archiving the last
+    // project on a page past the first would otherwise leave that page
+    // empty even though earlier pages still have data.
+    const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value));
+    if (page.value > lastPage)
+      await fetchTeamProjects(teamId, { ...opts, page: lastPage });
   }
 
   async function fetchProjectById(id: string) {
+    // see team.store.ts's fetchTeamById for why — avoids showing the
+    // previous project's data while the new one loads.
+    if (currentProject.value?._id !== id) currentProject.value = null;
     loading.value = true;
     error.value = null;
     try {
@@ -108,6 +132,18 @@ export const useProjectStore = defineStore("project", () => {
     } finally {
       loading.value = false;
     }
+  }
+
+  // called from authStore.logout() — see team.store.ts's reset().
+  function reset() {
+    projects.value = [];
+    total.value = 0;
+    page.value = 1;
+    pageSize.value = DEFAULT_PAGE_SIZE;
+    currentProject.value = null;
+    loading.value = false;
+    error.value = null;
+    hasLoaded.value = false;
   }
 
   async function createProject(teamId: string, input: CreateProjectInput) {
@@ -165,11 +201,13 @@ export const useProjectStore = defineStore("project", () => {
     currentProject,
     loading,
     error,
+    hasLoaded,
     fetchTeamProjects,
     refetchCurrentPage,
     fetchProjectById,
     createProject,
     updateProject,
     archiveProject,
+    reset,
   };
 });
