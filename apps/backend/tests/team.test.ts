@@ -1,6 +1,7 @@
 import request from "supertest";
 import app from "../src/app.js";
 import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
 
 beforeAll(async () => {
@@ -16,10 +17,34 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
+}
+
+// leaves isEmailVerified: false — for the addMember/eligible-members
+// verification-gate tests, which need a real unverified account rather
+// than the normal registerUser() helper's auto-verified shortcut.
+async function registerUnverifiedUser(email: string) {
+  await request(app)
+    .post("/api/auth/register")
+    .send({ name: "Test User", email, password: "password123" });
+  const user = await User.findOne({ email });
+  return { userId: user!._id.toString() };
 }
 
 async function createTeam(token: string, name: string) {
@@ -350,6 +375,60 @@ describe("Teams", () => {
     expect(added.role).toBe("admin");
   });
 
+  it("rejects adding an unverified user, even by raw user id", async () => {
+    const { token: ownerToken } = await registerUser("owner4c@example.com");
+    const { userId: unverifiedId } = await registerUnverifiedUser(
+      "unverified4c@example.com",
+    );
+
+    const createRes = await request(app)
+      .post("/api/teams")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ name: "Team" });
+    const teamId = createRes.body.team._id;
+
+    const res = await request(app)
+      .post(`/api/teams/${teamId}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: unverifiedId });
+
+    expect(res.status).toBe(400);
+    const team = await request(app)
+      .get(`/api/teams/${teamId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(team.body.team.members).toHaveLength(1); // owner only
+  });
+
+  it("blocks a non-owner admin from adding a member with role:admin", async () => {
+    const { token: ownerToken } = await registerUser("owner4d@example.com");
+    const { userId: adminId, token: adminToken } = await registerUser(
+      "admin4d@example.com",
+    );
+    const { userId: newPersonId } = await registerUser(
+      "newperson4d@example.com",
+    );
+
+    const createRes = await request(app)
+      .post("/api/teams")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ name: "Team" });
+    const teamId = createRes.body.team._id;
+
+    await request(app)
+      .post(`/api/teams/${teamId}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: adminId, role: "admin" });
+
+    // adminId is a genuine (non-owner) team admin at this point — trying to
+    // mint another admin should still be owner-only, not admin-or-higher.
+    const res = await request(app)
+      .post(`/api/teams/${teamId}/members`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ userId: newPersonId, role: "admin" });
+
+    expect(res.status).toBe(403);
+  });
+
   it("rejects adding a non-existent user id with 404", async () => {
     const { token: ownerToken } = await registerUser("owner5@example.com");
 
@@ -408,6 +487,9 @@ describe("Teams", () => {
       // already established for provisioning state register()/the API
       // can't reach on its own (there's no self-deactivation path).
       await User.findByIdAndUpdate(inactiveId, { isActive: false });
+      const { userId: unverifiedId } = await registerUnverifiedUser(
+        "elig-unverified@example.com",
+      );
 
       const createRes = await request(app)
         .post("/api/teams")
@@ -428,6 +510,7 @@ describe("Teams", () => {
       const ids = res.body.users.map((u: any) => u._id);
       expect(ids).not.toContain(memberId);
       expect(ids).not.toContain(inactiveId);
+      expect(ids).not.toContain(unverifiedId);
       expect(ids).toContain(candidateId);
 
       const searchRes = await request(app)
@@ -516,6 +599,39 @@ describe("Teams", () => {
       .delete(`/api/teams/${teamId}/members/${ownerId}`)
       .set("Authorization", `Bearer ${ownerToken}`);
     expect(selfRemoveRes.status).toBe(403);
+  });
+
+  it("blocks a second admin from removing the team owner", async () => {
+    const { userId: ownerId, token: ownerToken } = await registerUser(
+      "owner7b@example.com",
+    );
+    const { userId: adminId, token: adminToken } = await registerUser(
+      "admin7b@example.com",
+    );
+
+    const createRes = await request(app)
+      .post("/api/teams")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ name: "Team" });
+    const teamId = createRes.body.team._id;
+
+    await request(app)
+      .post(`/api/teams/${teamId}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: adminId, role: "admin" });
+
+    // a genuine second admin — adminCount is 2, so the last-admin guard
+    // alone wouldn't block this; the owner-specific guard must.
+    const res = await request(app)
+      .delete(`/api/teams/${teamId}/members/${ownerId}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(403);
+
+    const team = await request(app)
+      .get(`/api/teams/${teamId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(team.body.team.members).toHaveLength(2); // owner still present
   });
 
   it("blocks a non-owner admin from deleting the team", async () => {

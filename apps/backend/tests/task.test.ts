@@ -2,6 +2,8 @@ import { jest } from "@jest/globals";
 import request from "supertest";
 import app from "../src/app.js";
 import { connectTestDB, disconnectTestDB, clearTestDB } from "./setup.js";
+import { User } from "../src/models/user.model.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 import { ActivityLog } from "../src/models/activityLog.model.js";
 import { Task } from "../src/models/task.model.js";
 import { Types } from "mongoose";
@@ -31,10 +33,23 @@ afterEach(async () => {
 });
 
 async function registerUser(email: string) {
-  const res = await request(app)
+  await request(app)
     .post("/api/auth/register")
     .send({ name: "Test User", email, password: "password123" });
-  return { userId: res.body.user.id, token: res.body.accessToken };
+  // bypass the real email-verification flow for test setup — flip it
+  // directly in the DB, then sign a token directly rather than a second
+  // real login call (which would double the already-expensive
+  // bcrypt-cost-12 work per test user across the whole suite)
+  const user = await User.findOneAndUpdate(
+    { email },
+    { isEmailVerified: true },
+    { new: true },
+  );
+  const token = signAccessToken({
+    userId: user!._id.toString(),
+    role: user!.role,
+  });
+  return { userId: user!._id.toString(), token };
 }
 
 async function createTeam(token: string, name: string) {
@@ -294,6 +309,150 @@ describe("Tasks", () => {
       .send({ title: "Task I updated by assignee" });
     expect(updateRes.status).toBe(200);
     expect(updateRes.body.task.title).toBe("Task I updated by assignee");
+  });
+
+  it("blocks a plain team member from self-assigning (and reassigning anyone else) via PATCH /:id/assignees", async () => {
+    const { token: ownerToken } = await registerUser("owner20@example.com");
+    const { userId: memberId, token: memberToken } = await registerUser(
+      "member20@example.com",
+    );
+    const team = await createTeam(ownerToken, "Team 20");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: memberId });
+
+    const project = await createProject(ownerToken, team._id, "Project T");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "Task T" });
+    const taskId = createRes.body.task._id;
+
+    // the self-assign escalation path this closes: a plain member could
+    // previously assign themselves here, then use that assignee status to
+    // pass assertCanManageTask on updateTask/deleteTask.
+    const selfAssignRes = await request(app)
+      .patch(`/api/tasks/${taskId}/assignees`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ assignees: [memberId] });
+    expect(selfAssignRes.status).toBe(403);
+
+    const task = await Task.findById(taskId);
+    expect(task!.assignees).toHaveLength(0);
+  });
+
+  it("blocks a plain team member from deleting a task, even one they're assigned to", async () => {
+    const { token: ownerToken } = await registerUser("owner21@example.com");
+    const { userId: memberId, token: memberToken } = await registerUser(
+      "member21@example.com",
+    );
+    const team = await createTeam(ownerToken, "Team 21");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: memberId });
+
+    const project = await createProject(ownerToken, team._id, "Project U");
+    const createRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ title: "Task U" });
+    const taskId = createRes.body.task._id;
+
+    await request(app)
+      .patch(`/api/tasks/${taskId}/assignees`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ assignees: [memberId] });
+
+    // deleteTask now uses assertCanAdministerTask (team-admin OR project
+    // owner), which deliberately drops the isAssignee branch
+    // assertCanManageTask still grants on updateTask.
+    const deleteRes = await request(app)
+      .delete(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(deleteRes.status).toBe(403);
+
+    const getRes = await request(app)
+      .get(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(getRes.status).toBe(200);
+  });
+
+  it("blocks a plain team member from creating a task with assignees, but allows an unassigned create", async () => {
+    const { token: ownerToken } = await registerUser("owner22@example.com");
+    const { userId: memberId, token: memberToken } = await registerUser(
+      "member22@example.com",
+    );
+    const team = await createTeam(ownerToken, "Team 22");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ userId: memberId });
+
+    const project = await createProject(ownerToken, team._id, "Project V");
+
+    const assignedCreateRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ title: "Should fail", assignees: [memberId] });
+    expect(assignedCreateRes.status).toBe(403);
+
+    const unassignedCreateRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ title: "Should succeed" });
+    expect(unassignedCreateRes.status).toBe(201);
+    expect(unassignedCreateRes.body.task.assignees).toHaveLength(0);
+  });
+
+  it("lets a team admin and, separately, a plain-member project owner assign and delete a task — proves the administer OR rule", async () => {
+    const { token: adminToken } = await registerUser("owner23@example.com");
+    const { userId: ownerMemberId, token: projectOwnerToken } =
+      await registerUser("projowner23@example.com");
+    const team = await createTeam(adminToken, "Team 23");
+
+    await request(app)
+      .post(`/api/teams/${team._id}/members`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ userId: ownerMemberId });
+
+    // project created by the plain member — they become its owner while
+    // staying a plain team member
+    const projectRes = await request(app)
+      .post(`/api/teams/${team._id}/projects`)
+      .set("Authorization", `Bearer ${projectOwnerToken}`)
+      .send({ title: "Project W" });
+    const project = projectRes.body.project;
+
+    const taskRes = await request(app)
+      .post(`/api/projects/${project._id}/tasks`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ title: "Task W" });
+    const taskId = taskRes.body.task._id;
+
+    // team admin (not the project owner) can assign and delete
+    const adminAssignRes = await request(app)
+      .patch(`/api/tasks/${taskId}/assignees`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ assignees: [ownerMemberId] });
+    expect(adminAssignRes.status).toBe(200);
+
+    // the project owner, despite being only a plain team member, can also
+    // assign and delete on their own project's task
+    const ownerAssignRes = await request(app)
+      .patch(`/api/tasks/${taskId}/assignees`)
+      .set("Authorization", `Bearer ${projectOwnerToken}`)
+      .send({ assignees: [] });
+    expect(ownerAssignRes.status).toBe(200);
+
+    const deleteRes = await request(app)
+      .delete(`/api/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${projectOwnerToken}`);
+    expect(deleteRes.status).toBe(200);
   });
 
   it("filters by ?status= using the compound index", async () => {

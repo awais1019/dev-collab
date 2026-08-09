@@ -28,6 +28,7 @@ export async function createTask(
   try {
     const task = await taskService.createTask(
       req.params.projectId! as string,
+      req.project!,
       req.team!,
       req.body,
       req.user!.userId,
@@ -91,6 +92,7 @@ export async function updateTaskAssignees(
   try {
     const task = await taskService.updateTaskAssignees(
       req.task!,
+      req.project!,
       req.body.assignees,
       req.team!,
       req.user!.userId,

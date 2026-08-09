@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import { useTaskPermissions } from "../lib/permissions.js";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
@@ -68,6 +69,12 @@ const canManage = computed(
     projectStore.currentProject?.owner === authStore.user?.id,
 );
 
+// team-admin OR project-owner only — gates Delete specifically, mirroring
+// the backend's assertCanAdministerTask (task.service.ts), which is
+// stricter than assertCanManageTask's assignee-inclusive OR that Edit
+// still uses via canManage above.
+const { canAdministerTasks } = useTaskPermissions();
+
 function assigneeNames() {
   return props.task.assignees.map((id) => {
     const member = teamStore.currentTeam?.members.find((m) => {
@@ -113,7 +120,7 @@ async function confirmDeleteTask() {
       </div>
       <div class="flex items-center gap-1 shrink-0">
         <Badge variant="outline" class="text-xs">P{{ task.priority }}</Badge>
-        <DropdownMenu v-if="canManage">
+        <DropdownMenu v-if="canManage || canAdministerTasks">
           <DropdownMenuTrigger as-child>
             <button
               class="rounded-md p-1 text-muted-foreground hover:bg-accent"
@@ -124,8 +131,11 @@ async function confirmDeleteTask() {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" @click.stop>
-            <DropdownMenuItem @click="handleEdit">Edit</DropdownMenuItem>
+            <DropdownMenuItem v-if="canManage" @click="handleEdit"
+              >Edit</DropdownMenuItem
+            >
             <DropdownMenuItem
+              v-if="canAdministerTasks"
               variant="destructive"
               @click="deleteDialogOpen = true"
             >

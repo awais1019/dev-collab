@@ -7,6 +7,7 @@ import { useAuthStore } from "../stores/auth.store.js";
 import { useTeamStore } from "../stores/team.store.js";
 import { useProjectStore } from "../stores/project.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import { useTaskPermissions } from "../lib/permissions.js";
 import SortControl from "./SortControl.vue";
 import TableSkeleton from "./skeletons/TableSkeleton.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
@@ -175,6 +176,11 @@ function canManageTask(task: TTaskListItemResponse) {
     projectStore.currentProject?.owner === authStore.user?.id
   );
 }
+
+// team-admin OR project-owner only — gates Delete specifically, mirroring
+// the backend's assertCanAdministerTask (task.service.ts); canManageTask
+// above (assignee-inclusive) still gates Edit.
+const { canAdministerTasks } = useTaskPermissions();
 
 const deleteDialogOpen = ref(false);
 const pendingDeleteTaskId = ref<string | null>(null);
@@ -391,11 +397,12 @@ async function confirmDeleteTask() {
               </TableCell>
               <TableCell class="px-4 py-3.5">
                 <div
-                  v-if="canManageTask(task)"
+                  v-if="canManageTask(task) || canAdministerTasks"
                   class="flex items-center justify-end gap-1"
                   @click.stop
                 >
                   <Button
+                    v-if="canManageTask(task)"
                     type="button"
                     variant="outline"
                     size="xs"
@@ -404,6 +411,7 @@ async function confirmDeleteTask() {
                     Edit
                   </Button>
                   <Button
+                    v-if="canAdministerTasks"
                     type="button"
                     variant="ghost"
                     size="xs"

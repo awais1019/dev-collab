@@ -4,6 +4,7 @@ import { createTaskSchema, updateTaskSchema } from "@dev-collab/shared";
 import type { TTaskResponse } from "@dev-collab/shared";
 import { useTeamStore } from "../stores/team.store.js";
 import { useTaskStore } from "../stores/task.store.js";
+import { useTaskPermissions } from "../lib/permissions.js";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -42,6 +43,12 @@ function handleOpenChange(open: boolean) {
 const teamStore = useTeamStore();
 const taskStore = useTaskStore();
 const isEditMode = computed(() => !!props.task);
+
+// team-admin OR project-owner only — mirrors the backend's
+// assertCanAdministerTask (task.service.ts), which now gates
+// PATCH /tasks/:id/assignees and the assignees field on task creation.
+// A plain member never sees the picker, matching backend enforcement.
+const { canAdministerTasks } = useTaskPermissions();
 
 const title = ref(props.task?.title ?? "");
 const description = ref(props.task?.description ?? "");
@@ -112,8 +119,11 @@ async function handleSubmit() {
       const task = await taskStore.updateTask(props.task!._id, result.data);
       // assignees are a separate endpoint on the backend (its own ActivityLog
       // entry) — updateTaskSchema doesn't accept them, so this is a second
-      // call, unlike ProjectFormModal's single request.
-      if (assigneesChanged()) {
+      // call, unlike ProjectFormModal's single request. Only administering
+      // users ever have the picker rendered, so assigneesChanged() is
+      // naturally false for everyone else — canAdministerTasks is an
+      // explicit belt-and-braces guard, not load-bearing on its own.
+      if (canAdministerTasks.value && assigneesChanged()) {
         await taskStore.changeAssignees(props.task!._id, assignees.value);
       }
       emit("saved", task._id);
@@ -128,7 +138,10 @@ async function handleSubmit() {
 
   const result = createTaskSchema.safeParse({
     ...payload,
-    assignees: assignees.value,
+    // non-administering users never had the picker rendered, so
+    // assignees.value is naturally empty for them — canAdministerTasks is
+    // the explicit guard, same reasoning as the edit-mode branch above.
+    assignees: canAdministerTasks.value ? assignees.value : [],
   });
   if (!result.success) {
     validationError.value = result.error.issues
@@ -199,7 +212,7 @@ async function handleSubmit() {
           </div>
         </div>
 
-        <div>
+        <div v-if="canAdministerTasks">
           <Label class="mb-1">Assignees</Label>
           <div
             class="space-y-1 max-h-32 overflow-y-auto border rounded px-3 py-2"
