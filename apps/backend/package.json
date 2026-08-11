@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
     "seed:test": "tsx scripts/seed-test.ts",
     "seed:dev": "tsx scripts/seed-dev.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules NODE_ENV=test jest",

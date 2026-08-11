@@ -13,8 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Matches the pnpm version this repo was developed against
-  # (no packageManager field in package.json to read instead).
+  # Matches the "packageManager" field pinned in the root package.json.
   PNPM_VERSION: 11
   NODE_VERSION: 22
 
@@ -48,11 +47,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # @dev-collab/shared ships compiled dist/ output (package.json
+      # "exports" points there, not at src/) — both typecheck and build
+      # fail to resolve the package until this runs first.
+      - name: Build shared package
+        run: pnpm --filter @dev-collab/shared build
+
       - name: Typecheck
         run: pnpm --filter backend typecheck
 
       - name: Test
         run: pnpm --filter backend test
+
+      # Confirms the actual production build (what the Procfile/Heroku
+      # dynos run) compiles — typecheck alone doesn't catch tsconfig
+      # rootDir/outDir mistakes that only surface in `tsc`'s emitted output.
+      - name: Build
+        run: pnpm --filter backend build
 
   frontend:
     name: Frontend — typecheck + build
@@ -71,6 +82,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @dev-collab/shared build
 
       # vue-tsc -b (typecheck) && vite build — the same script a deploy
       # would run, so this job failing means the deploy build would too.
