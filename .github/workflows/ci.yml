@@ -55,8 +55,16 @@ jobs:
       - name: Typecheck
         run: pnpm --filter backend typecheck
 
+      # jwt.ts casts JWT_SECRET to string with no fallback — locally it comes
+      # from the gitignored .env, which doesn't exist on the runner. Every
+      # test file's registerUser() helper signs a token directly, so an
+      # unset secret breaks nearly the whole suite. This value is synthetic
+      # and CI-only (nothing it signs outlives the run) — not a real secret,
+      # so no GitHub Secret is needed.
       - name: Test
         run: pnpm --filter backend test
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
 
       # Confirms the actual production build (what the Procfile/Heroku
       # dynos run) compiles — typecheck alone doesn't catch tsconfig
