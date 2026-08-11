@@ -7,16 +7,16 @@ analytics dashboard — built as a portfolio project on a pnpm monorepo:
 **Zod schema/type package** consumed by both, so the same validation
 rules run on the client and the server.
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml/badge.svg)](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml)
 
 **Live demo:** _coming soon_ · **Backend:** _coming soon_
 
 <!--
 Screenshots — replace with real captures once the app is deployed:
-![Dashboard](docs/screenshots/dashboard.png)
-![Kanban board](docs/screenshots/board.png)
-![Task detail](docs/screenshots/task-detail.png)
-![Analytics dashboard](docs/screenshots/analytics.png)
+![Dashboard](assets/screenshots/dashboard.png)
+![Kanban board](assets/screenshots/board.png)
+![Task detail](assets/screenshots/task-detail.png)
+![Analytics dashboard](assets/screenshots/analytics.png)
 -->
 
 ## Features
@@ -61,10 +61,10 @@ roles.
 
 ## Architecture
 
-<!-- Embed the generated diagrams here once produced — see docs/architecture-prompt.md -->
-<!-- ![System topology](docs/diagrams/topology.svg) -->
-<!-- ![Request lifecycle](docs/diagrams/request-lifecycle.svg) -->
-<!-- ![Data model](docs/diagrams/data-model.svg) -->
+<!-- Embed the generated diagrams here once produced -->
+<!-- ![System topology](assets/diagrams/topology.svg) -->
+<!-- ![Request lifecycle](assets/diagrams/request-lifecycle.svg) -->
+<!-- ![Data model](assets/diagrams/data-model.svg) -->
 
 The repo is a pnpm workspace with three packages:
 
@@ -292,7 +292,7 @@ enforced in CI and in `heroku-postbuild`, not left to chance.
 
 ## Roadmap
 
-Deferred, tracked in `docs/ROADMAP.md`:
+Deferred, tracked internally:
 - VeeValidate on the Team/Project/Task/Comment modals (currently only on
   Login/Register)
 - A real object-store decision for uploads
