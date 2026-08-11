@@ -1,11 +1,18 @@
 {
   "name": "dev-collab",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "packageManager": "pnpm@11.20.0",
   "scripts": {
     "dev:backend": "pnpm --filter backend dev",
     "dev:frontend": "pnpm --filter frontend dev",
     "dev:worker": "pnpm --filter backend dev:worker",
-    "dev": "pnpm --parallel --filter backend --filter frontend dev",
+    "dev:shared": "pnpm --filter @dev-collab/shared build --watch",
+    "dev": "pnpm --filter @dev-collab/shared build && pnpm --parallel --filter backend --filter frontend dev",
+    "build": "pnpm -r build",
+    "heroku-postbuild": "pnpm --filter @dev-collab/shared build && pnpm --filter backend build",
     "test": "pnpm -r test"
   }
 }
