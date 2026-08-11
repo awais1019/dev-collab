@@ -2,10 +2,10 @@
   // Production build config — extends the base tsconfig but scopes rootDir/
   // include to src only, so `tsc` emits dist/server.js (matching the "start"
   // script) instead of dist/src/server.js, and never ships tests/scripts to
-  // production. See docs/STATUS.md for why this file exists — the base
-  // tsconfig.json's include: ["src","tests","scripts"] (needed so `typecheck`
-  // covers seed scripts, Day 25) made its inferred rootDir the common
-  // ancestor of all three, which broke `build`/`start` for production.
+  // production. The base tsconfig.json's include: ["src","tests","scripts"]
+  // (needed so `typecheck` covers seed scripts, Day 25) made its inferred
+  // rootDir the common ancestor of all three, which broke `build`/`start`
+  // for production.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",

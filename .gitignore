@@ -19,3 +19,12 @@ apps/backend/uploads/tasks/*
 # committed test-run artifact, not source
 apps/backend/test-output.txt
 
+# local-only: internal dev-diary/notes and Claude Code project tooling —
+# deliberately kept out of the public repo. docs/ was previously tracked
+# and has been purged from history via git filter-repo; CLAUDE.md and
+# .claude/ were never tracked. All three are still used locally every
+# session, just never committed.
+docs/
+CLAUDE.md
+.claude/
+
