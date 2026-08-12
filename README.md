@@ -61,10 +61,17 @@ roles.
 
 ## Architecture
 
-<!-- Embed the generated diagrams here once produced -->
-<!-- ![System topology](assets/diagrams/topology.svg) -->
-<!-- ![Request lifecycle](assets/diagrams/request-lifecycle.svg) -->
-<!-- ![Data model](assets/diagrams/data-model.svg) -->
+**Architecture & data flow overview**
+![Architecture overview](assets/diagrams/architecture.png)
+
+**Deployed system topology**
+![System topology](assets/diagrams/topology.png)
+
+**Authenticated request lifecycle & authorization**
+![Request lifecycle](assets/diagrams/request-lifecycle.png)
+
+**Data model**
+![Data model](assets/diagrams/data-model.png)
 
 The repo is a pnpm workspace with three packages:
 
