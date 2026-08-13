@@ -25,13 +25,26 @@ const app = express();
 app.set("trust proxy", 1);
 
 app.use(helmet());
+
+// FRONTEND_URL stays the single canonical URL — it also feeds OAuth
+// redirects (auth.controller.ts) and verification-email links
+// (email.service.ts), which can only ever have one value. CORS is the one
+// place that legitimately needs more than one allowed origin: during a
+// custom-domain cutover the old *.vercel.app host and the new app.<domain>
+// host are both live at once, and a single-string origin would reject
+// whichever one isn't FRONTEND_URL. CORS_EXTRA_ORIGINS is optional and
+// comma-separated for exactly that transition window (and for any other
+// origin — e.g. a Vercel preview deploy — that needs temporary access).
+const allowedOrigins = [
+  process.env.FRONTEND_URL || "http://localhost:5173",
+  ...(process.env.CORS_EXTRA_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+];
 app.use(
   cors({
-    // FRONTEND_URL is already used for OAuth redirects and email links
-    // (auth.controller.ts, email.service.ts) — reused here instead of the
-    // previous hardcoded localhost origin, which blocked every real
-    // browser request once deployed.
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
