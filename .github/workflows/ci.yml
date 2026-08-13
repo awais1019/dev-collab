@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Lets a release be re-triggered by hand from the Actions tab (e.g. after
+  # rotating HEROKU_API_KEY) without needing an empty commit.
+  workflow_dispatch:
 
 # Cancel superseded runs on the same branch/PR so pushes don't queue up
 # stale CI runs behind each other.
@@ -98,3 +101,46 @@ jobs:
       # would run, so this job failing means the deploy build would too.
       - name: Build
         run: pnpm --filter frontend build
+
+  # Heroku has no native "wait for CI" gate of its own (its GitHub
+  # integration deploys independently of check status), so this job is what
+  # actually makes "push to main" -> "release" conditional on both backend
+  # and frontend passing. Vercel is deliberately left on its own native
+  # auto-deploy (not gated here) — a separate, explicit call, not an
+  # oversight.
+  deploy:
+    name: Deploy backend — Heroku
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    # Only a real push to main releases — never a pull_request run (even one
+    # targeting main) and never a re-run from another ref.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # The workflow-level concurrency group above cancels superseded CI runs,
+    # which is right for build jobs but wrong for a release in flight — a
+    # half-pushed deploy is worse than a queued one. This job-level group
+    # overrides that for just this job.
+    concurrency:
+      group: deploy-heroku
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Heroku's git receiver rejects a shallow push ("shallow update
+          # not allowed"); actions/checkout defaults to a depth-1 clone.
+          fetch-depth: 0
+
+      # Plain git push over the Heroku git remote — no third-party deploy
+      # action. This is exactly the command already run by hand on Day 33
+      # (git push heroku main), so the build path it exercises
+      # (heroku-postbuild -> shared build -> backend build) is one already
+      # proven to work, not a new path being trusted for the first time
+      # here. --force because this remote only ever receives what this job
+      # pushes and should never wedge on a non-fast-forward.
+      - name: Push to Heroku
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: dev-collab-api
+        run: |
+          git push --force \
+            "https://heroku:$HEROKU_API_KEY@git.heroku.com/$HEROKU_APP.git" \
+            HEAD:refs/heads/main

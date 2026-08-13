@@ -207,6 +207,7 @@ App runs at `http://localhost:5173`, API at `http://localhost:4000`.
 | `REDIS_URL` | no | warns and falls back to `127.0.0.1:6379`; notifications silently no-op if wrong |
 | `FRONTEND_URL` | yes in prod | CORS origin + email/OAuth redirect target |
 | `CROSS_SITE_COOKIES` | no | set `true` only when frontend and backend are on different domains |
+| `CORS_EXTRA_ORIGINS` | no | comma-separated extra origins CORS also accepts alongside `FRONTEND_URL` — e.g. both the old and new frontend host during a domain cutover |
 | `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` | yes for email | verification + resend emails |
 | `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_CALLBACK_URL` | no | Google Sign-In; app works without it |
 
@@ -277,6 +278,15 @@ Vercel) for the Vite build.
 (`package.json`'s `exports` points at `dist/`, not `src/`), so both the
 backend and frontend builds above depend on building it first — this is
 enforced in CI and in `heroku-postbuild`, not left to chance.
+
+**CI → Heroku auto-deploy:** `.github/workflows/ci.yml` has a third job,
+`deploy`, gated on `needs: [backend, frontend]` — a push to `main` only
+releases to Heroku once typecheck, the full Jest suite, and the real
+production build have all passed on that commit. It pushes over Heroku's
+git remote using a `HEROKU_API_KEY` repo secret (a long-lived token from
+`heroku authorizations:create`, not the short-lived `heroku auth:token`).
+The Vercel frontend deploys independently via its own native GitHub
+integration — deliberately not gated on this same CI run.
 
 ## Known limitations
 
