@@ -155,15 +155,26 @@ export const useAuthStore = defineStore("auth", () => {
     user.value = res.user;
   }
 
+  // Single-flight guard: refresh tokens rotate on every use (server-side),
+  // so two simultaneous callers — main.ts's boot-time initAuth() and the
+  // axios interceptor's 401 handler are the two that exist today — must
+  // never fire two independent requests; the second would present an
+  // already-rotated, dead token. Every concurrent caller awaits the SAME
+  // in-flight request. (Previously api.ts had its own separate copy of
+  // this same guard, which didn't know about this one — two uncoordinated
+  // guards were no guard at all between initAuth() and the interceptor,
+  // which is exactly what let OAuthCallbackView's now-removed redundant
+  // call slip through.)
+  let refreshPromise: ReturnType<typeof refreshRequest> | null = null;
   async function tryRefresh() {
-    const res = await refreshRequest();
+    if (!refreshPromise) {
+      refreshPromise = refreshRequest().finally(() => {
+        refreshPromise = null;
+      });
+    }
+    const res = await refreshPromise;
     accessToken.value = res.accessToken;
   }
-
-  function setAccessToken(token: string) {
-    accessToken.value = token;
-  }
-
 
   return {
     user,
@@ -179,7 +190,6 @@ export const useAuthStore = defineStore("auth", () => {
     logout,
     fetchMe,
     tryRefresh,
-    setAccessToken,
     initAuth,
   };
 });
