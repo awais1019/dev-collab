@@ -1,6 +1,5 @@
 import axios from "axios";
 import { useAuthStore } from "../stores/auth.store.js";
-import { refreshRequest } from "./auth.service.js";
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -21,14 +20,6 @@ api.interceptors.request.use((config) => {
 
 const AUTH_EXEMPT_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
 
-// Single-flight guard: refresh tokens rotate on every use (server-side), so
-// if several requests 401 at once (e.g. DashboardView firing teams +
-// analytics together), each independently calling refreshRequest() means
-// only the first actually succeeds — the rest present the now-revoked
-// token and force a spurious logout. Every concurrent 401 instead awaits
-// the SAME in-flight refresh call.
-let refreshPromise: ReturnType<typeof refreshRequest> | null = null;
-
 api.interceptors.response.use(
   (response) => response, // success — pass through untouched
   async (error) => {
@@ -46,14 +37,15 @@ api.interceptors.response.use(
     const authStore = useAuthStore();
 
     try {
-      if (!refreshPromise) {
-        refreshPromise = refreshRequest().finally(() => {
-          refreshPromise = null;
-        });
+      // Single-flight guard now lives on the store (auth.store.ts's
+      // tryRefresh) so this 401 handler and main.ts's boot-time
+      // initAuth() share one in-flight request instead of each keeping
+      // its own uncoordinated copy of the same guard.
+      await authStore.tryRefresh();
+      if (!authStore.accessToken) {
+        throw new Error("refresh did not yield a token");
       }
-      const { accessToken } = await refreshPromise;
-      authStore.setAccessToken(accessToken);
-      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      originalRequest.headers.Authorization = `Bearer ${authStore.accessToken}`;
       return api(originalRequest);
     } catch (refreshErr) {
       // awaited (was previously fire-and-forget) so the outgoing

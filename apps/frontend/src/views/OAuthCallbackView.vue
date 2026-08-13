@@ -8,12 +8,15 @@ import { Loader2Icon } from "@lucide/vue";
 const router = useRouter();
 const authStore = useAuthStore();
 
-onMounted(async () => {
-  // reuses the existing session-restore action exactly (Day 4) — the
-  // backend already set the refresh cookie via the redirect that brought
-  // us here, main.ts's own boot-time initAuth() call likely already
-  // resolved this, but calling it again here is idempotent and cheap
-  await authStore.initAuth();
+onMounted(() => {
+  // main.ts's boot-time authStore.initAuth() already ran to completion
+  // before app.mount() — this component cannot exist until after that,
+  // since the router (which renders it) isn't installed until after that
+  // awaited call. A second initAuth() call here used to double the
+  // POST /auth/refresh cost of every OAuth login: harmless against the
+  // generous dev-only rate limit (50/15min) but enough to silently halve
+  // how many logins a real user could attempt before a 429 got
+  // misreported as "OAuth failed" in production (5/15min).
   if (authStore.isAuthenticated) {
     router.push("/dashboard");
   } else {
