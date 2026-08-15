@@ -85,18 +85,31 @@ const crumbs = computed<Crumb[]>(() => {
 </script>
 
 <template>
-  <Breadcrumb v-if="crumbs.length">
-    <BreadcrumbList class="flex-nowrap">
+  <Breadcrumb v-if="crumbs.length" class="min-w-0">
+    <!-- flex-nowrap keeps this a single row (wrapping to multiple rows would
+    blow out the top bar's height) — but that means every crumb MUST be able
+    to shrink below its own min-content width, or the browser's flex-shrink
+    algorithm squeezes each one down to its single longest word and wraps
+    the rest, which is what happened before this fix (a long team name
+    rendered as a ~12-line, 80px-wide column). `min-w-0` on each item plus a
+    `max-w-*` + `truncate` on the label is what actually fixes it: the label
+    gets a real resolved width to ellipsis against instead of being freely
+    compressible text. -->
+    <BreadcrumbList class="flex-nowrap min-w-0">
       <template v-for="(crumb, i) in crumbs" :key="i">
-        <BreadcrumbItem>
-          <BreadcrumbLink v-if="crumb.to" as-child>
+        <BreadcrumbItem class="min-w-0 shrink">
+          <BreadcrumbLink
+            v-if="crumb.to"
+            as-child
+            class="truncate max-w-24 sm:max-w-40"
+          >
             <router-link :to="crumb.to">{{ crumb.label }}</router-link>
           </BreadcrumbLink>
-          <BreadcrumbPage v-else class="truncate max-w-40">{{
+          <BreadcrumbPage v-else class="truncate max-w-24 sm:max-w-40">{{
             crumb.label
           }}</BreadcrumbPage>
         </BreadcrumbItem>
-        <BreadcrumbSeparator v-if="i < crumbs.length - 1" />
+        <BreadcrumbSeparator v-if="i < crumbs.length - 1" class="shrink-0" />
       </template>
     </BreadcrumbList>
   </Breadcrumb>

@@ -14,7 +14,11 @@ withDefaults(
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <!-- must match both real consumers' grid ladder (DashboardView.vue and,
+  since this session, AdminDashboardView.vue — see that file's comment)
+  exactly, or the loaded content visibly reflows the instant the skeleton
+  is swapped out. -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
     <Card v-for="i in count" :key="i" class="p-4 space-y-2">
       <Skeleton class="h-3 w-20" />
       <Skeleton class="h-7 w-12" />

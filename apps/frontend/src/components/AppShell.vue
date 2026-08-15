@@ -12,9 +12,19 @@ const mobileNavOpen = ref(false);
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden">
+  <!-- h-dvh, not h-screen: on mobile browsers h-screen is sized against the
+  layout viewport (i.e. as if the URL/toolbar chrome were always hidden),
+  clipping the bottom of this fixed-height shell whenever that chrome is
+  actually showing. dvh tracks the real visible viewport. -->
+  <div class="flex h-dvh overflow-hidden">
+    <!-- was a flat md:w-60 (240px) from 768px all the way up — on a 768px
+    or 1024px viewport that left content genuinely cramped (confirmed via
+    real screenshots at both widths: a table's columns were squeezed
+    against the sidebar with barely any breathing room). Narrower at md,
+    stepping up at lg, full width only at xl (1280px) and above, where
+    there's enough room to spare it. -->
     <aside
-      class="hidden md:flex md:w-60 md:shrink-0 md:flex-col border-r bg-card"
+      class="hidden md:flex md:w-48 lg:w-56 xl:w-60 md:shrink-0 md:flex-col border-r bg-card"
     >
       <SidebarNav />
     </aside>
@@ -44,7 +54,7 @@ const mobileNavOpen = ref(false);
         <div class="flex-1 min-w-0">
           <Breadcrumbs />
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex shrink-0 items-center gap-3">
           <NotificationBell />
           <AvatarUploadMenu />
         </div>
