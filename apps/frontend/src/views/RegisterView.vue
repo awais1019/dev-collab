@@ -102,7 +102,10 @@ async function handleResend() {
       </div>
 
       <template v-else>
-        <h1 class="text-xl font-semibold mb-4 text-center">Create Account</h1>
+        <h1 class="text-xl font-semibold text-center">Create your account</h1>
+        <p class="text-sm text-muted-foreground text-center mb-6">
+          Join your team and start managing projects together.
+        </p>
 
         <form @submit="onSubmit" class="space-y-4">
           <div>
