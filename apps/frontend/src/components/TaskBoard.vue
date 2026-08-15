@@ -52,7 +52,12 @@ function handleEdit(task: TTaskListItemResponse) {
 
 <template>
   <div>
-    <div v-if="taskStore.loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <!-- lg (1024px), not sm (640px): 3 columns that early crushed real task
+    titles down to a handful of characters at 768px (confirmed via a live
+    screenshot with real card content, not the sparse 1-task-per-column
+    data an earlier check happened to use) — single-column below lg gives
+    each card its full width instead. -->
+    <div v-if="taskStore.loading" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div
         v-for="col in 3"
         :key="col"
@@ -67,7 +72,7 @@ function handleEdit(task: TTaskListItemResponse) {
       No tasks yet. Create one to get started.
     </p>
 
-    <div v-else class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div
         v-for="column in COLUMNS"
         :key="column.status"

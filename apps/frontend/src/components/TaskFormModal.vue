@@ -188,7 +188,17 @@ async function handleSubmit() {
           />
         </div>
 
-        <div class="flex gap-3">
+        <!-- flex-col below sm, not always flex-row: native <input
+        type="date"> has a hard minimum content width (~150-180px in
+        Chromium, for the mm/dd/yyyy + calendar-icon UI) that can't shrink
+        below regardless of flex-1/w-full. Below sm this DialogContent is
+        fluid width (w-full max-w-[calc(100%-2rem)], only 288px at a 320px
+        viewport) — side-by-side there squeezed the date input past its
+        floor and the whole dialog visibly overflowed the viewport. At
+        sm+ the dialog is a fixed 384px, wide enough for both fields to sit
+        side by side without hitting that floor (confirmed via a live
+        320px-viewport render before and after this fix). -->
+        <div class="flex flex-col gap-3 sm:flex-row">
           <div class="flex-1">
             <Label class="mb-1">Priority</Label>
             <Select v-model="prioritySelectValue" :disabled="isSubmitting">
@@ -227,11 +237,12 @@ async function handleSubmit() {
             >
               <input
                 type="checkbox"
+                class="shrink-0"
                 :checked="assignees.includes(member.id)"
                 :disabled="isSubmitting"
                 @change="toggleAssignee(member.id)"
               />
-              {{ member.name }}
+              <span class="min-w-0 truncate">{{ member.name }}</span>
             </label>
           </div>
         </div>

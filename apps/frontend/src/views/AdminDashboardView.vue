@@ -51,7 +51,10 @@ onMounted(load);
 
     <ErrorState v-else-if="!stats" :message="error" @retry="load" />
 
-    <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <!-- 1/2/4 ladder matches StatGridSkeleton.vue and DashboardView.vue's
+    own KPI grid — was locked to 2 columns from 320px, cramped for a label
+    like "Total projects" plus its value at the narrowest supported width. -->
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <Card class="p-4">
         <p class="text-xs text-gray-500 mb-1">Total users</p>
         <p class="text-2xl font-semibold">{{ stats.totalUsers }}</p>

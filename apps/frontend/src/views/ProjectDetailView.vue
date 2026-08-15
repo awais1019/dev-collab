@@ -108,9 +108,9 @@ function closeModal() {
         {{ projectStore.currentProject.description }}
       </p>
 
-      <div class="flex items-center justify-between gap-4 mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
         <h2 class="text-lg font-semibold">Tasks</h2>
-        <div class="flex items-center gap-3">
+        <div class="flex shrink-0 items-center gap-3">
           <ViewToggle v-model="viewMode" />
           <Button size="sm" @click="openCreateModal">+ New Task</Button>
         </div>
