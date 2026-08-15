@@ -153,7 +153,7 @@ async function selectTeam(teamId: string) {
               class="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
               @click="selectTeam(team._id)"
             >
-              {{ team.name }}
+              <span class="truncate">{{ team.name }}</span>
             </button>
             <p
               v-if="filteredTeams.length === 0"
@@ -177,7 +177,7 @@ async function selectTeam(teamId: string) {
       <div v-else class="space-y-6">
         <div v-if="analyticsLoading" class="space-y-6">
           <StatGridSkeleton :count="4" />
-          <div class="grid gap-6 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Card class="p-4"><ChartSkeleton variant="bars" /></Card>
             <Card class="p-4"><ChartSkeleton variant="bars" /></Card>
           </div>
@@ -231,7 +231,7 @@ async function selectTeam(teamId: string) {
             </Card>
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Card class="p-4">
               <div class="flex items-center gap-1.5 mb-3">
                 <BarChart3Icon class="size-4 text-muted-foreground" />

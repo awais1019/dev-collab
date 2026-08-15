@@ -153,12 +153,14 @@ async function confirmDeleteTask() {
       <div
         v-for="name in assigneeNames()"
         :key="name"
-        class="flex items-center gap-1"
+        class="flex max-w-28 items-center gap-1"
       >
-        <Avatar class="size-4">
+        <Avatar class="size-4 shrink-0">
           <AvatarFallback class="text-[8px]">{{ name[0] }}</AvatarFallback>
         </Avatar>
-        <span class="text-xs text-muted-foreground">{{ name }}</span>
+        <span class="min-w-0 truncate text-xs text-muted-foreground">{{
+          name
+        }}</span>
       </div>
     </div>
 

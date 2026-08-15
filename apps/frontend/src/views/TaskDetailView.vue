@@ -237,7 +237,7 @@ async function confirmDeleteTask() {
     >
       <Skeleton class="h-8 w-72" />
       <Skeleton class="h-4 w-40" />
-      <div class="grid gap-4 lg:grid-cols-3">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Skeleton class="h-40 w-full lg:col-span-2" />
         <Skeleton class="h-40 w-full" />
       </div>
@@ -384,8 +384,18 @@ async function confirmDeleteTask() {
         </Button>
       </div>
 
-      <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2 space-y-6">
+      <!-- grid-cols-1 explicit below lg, not just bare `grid`: with no
+      column-track defined, CSS Grid auto-sizes its single implicit column
+      to CONTENT width rather than clamping to the container (grid items
+      default to min-width:auto, same root cause as flex's min-w-0 gotcha,
+      but grid needs an explicit track to clamp against in the first
+      place). This was a genuine, confirmed overflow — the Comments card's
+      header row rendered 344px wide inside a 288px-wide grid track on a
+      320px viewport, clipping the "Add Comment" button text past the
+      screen edge, invisible to a pure viewport-edge overflow scan since
+      the grid ITEM was the thing escaping, not the page. -->
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="min-w-0 lg:col-span-2 space-y-6">
           <Card class="p-4">
             <h2 class="text-sm font-semibold mb-2">Description</h2>
             <p
@@ -400,11 +410,16 @@ async function confirmDeleteTask() {
           </Card>
 
           <Card class="p-4">
-            <div class="flex items-center justify-between mb-3">
+            <!-- flex-wrap + shrink-0: at 320px "Comments" + "Add Comment"
+            didn't fit one row and the button's text was clipped past the
+            card's right edge — same gap PageHeader.vue had, just in an
+            ad-hoc header row that doesn't use that component. -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 class="text-sm font-semibold">Comments</h2>
               <Button
                 variant="outline"
                 size="sm"
+                class="shrink-0"
                 @click="showCommentDialog = true"
               >
                 Add Comment
@@ -414,7 +429,7 @@ async function confirmDeleteTask() {
           </Card>
         </div>
 
-        <div class="space-y-6">
+        <div class="min-w-0 space-y-6">
           <Card class="p-4">
             <!-- upload/delete removed from the user-facing app (out of
             scope for this release) — read-only viewer + download only,
@@ -444,7 +459,7 @@ async function confirmDeleteTask() {
           <SheetHeader>
             <SheetTitle>Activity</SheetTitle>
           </SheetHeader>
-          <div class="px-4 overflow-y-auto">
+          <div class="px-4 overflow-y-auto overflow-x-hidden">
             <ActivityFeed :task-id="taskId" />
           </div>
         </SheetContent>

@@ -120,7 +120,7 @@ function relativeTime(iso: string): string {
           class="absolute left-0 top-1.5 size-2.5 rounded-full bg-primary ring-4 ring-background"
         />
         <div class="flex items-start justify-between gap-2">
-          <p class="text-sm">
+          <p class="min-w-0 text-sm">
             <span class="font-medium">{{ entry.actorName }}</span>
             {{ " "
             }}<span class="text-muted-foreground">{{

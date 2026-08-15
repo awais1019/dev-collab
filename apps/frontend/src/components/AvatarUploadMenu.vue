@@ -44,7 +44,13 @@ const avatarSrc = computed(() => {
             {{ authStore.user?.name?.[0]?.toUpperCase() ?? "?" }}
           </AvatarFallback>
         </Avatar>
-        <p class="text-sm font-medium">{{ authStore.user?.name }}</p>
+        <!-- PopoverContent (w-64) has no overflow-hidden of its own — an
+        untruncated name visibly breaks past the popover's border rather
+        than wrapping/scrolling. w-full + truncate here caps it against the
+        popover's own resolved width. -->
+        <p class="w-full truncate text-center text-sm font-medium">
+          {{ authStore.user?.name }}
+        </p>
       </div>
     </PopoverContent>
   </Popover>

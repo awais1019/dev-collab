@@ -122,13 +122,16 @@ function relativeTime(iso: string): string {
         class="rounded-lg border p-3"
       >
         <div class="flex justify-between items-start gap-2">
-          <div class="flex items-center gap-2">
-            <Avatar class="size-6">
+          <!-- min-w-0 was missing here while the timestamp/menu sibling
+          already had shrink-0 — a long author name had nowhere to give,
+          pushing the whole card wider than its container. -->
+          <div class="flex min-w-0 items-center gap-2">
+            <Avatar class="size-6 shrink-0">
               <AvatarFallback class="text-xs">
                 {{ authorName(comment.author)[0] }}
               </AvatarFallback>
             </Avatar>
-            <span class="text-sm font-medium">{{
+            <span class="min-w-0 truncate text-sm font-medium">{{
               authorName(comment.author)
             }}</span>
           </div>
@@ -156,7 +159,9 @@ function relativeTime(iso: string): string {
             </DropdownMenu>
           </div>
         </div>
-        <p class="text-sm mt-2">{{ comment.body }}</p>
+        <!-- break-words: an unbroken token (a long URL, common in comments)
+        has no natural wrap point otherwise and would overflow the card. -->
+        <p class="text-sm mt-2 break-words">{{ comment.body }}</p>
       </li>
     </ul>
 

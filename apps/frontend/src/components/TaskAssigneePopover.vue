@@ -74,9 +74,14 @@ async function toggle(userId: string) {
 <template>
   <Popover>
     <PopoverTrigger as-child>
-      <Button variant="outline" size="xs">
-        {{ assigneeNames.length ? assigneeNames.join(", ") : "Unassigned" }}
-        <ChevronDownIcon class="size-3" />
+      <!-- Button carries whitespace-nowrap (ui/button) with no cap — all
+      assignee names joined with ", " could otherwise grow the trigger
+      arbitrarily wide. -->
+      <Button variant="outline" size="xs" class="max-w-48">
+        <span class="truncate">{{
+          assigneeNames.length ? assigneeNames.join(", ") : "Unassigned"
+        }}</span>
+        <ChevronDownIcon class="size-3 shrink-0" />
       </Button>
     </PopoverTrigger>
     <PopoverContent class="w-64 p-2" align="start">
@@ -99,11 +104,15 @@ async function toggle(userId: string) {
         >
           <input
             type="checkbox"
+            class="shrink-0"
             :checked="assignees.includes(member.id)"
             :disabled="pending"
             @change="toggle(member.id)"
           />
-          {{ member.name }}
+          <!-- was a bare text node with no wrapper — PopoverContent has no
+          overflow-hidden, so a long name would visibly break past the
+          popover's border instead of truncating. -->
+          <span class="min-w-0 flex-1 truncate">{{ member.name }}</span>
         </label>
       </div>
     </PopoverContent>
