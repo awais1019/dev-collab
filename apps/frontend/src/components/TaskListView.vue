@@ -38,6 +38,12 @@ import {
   PaginationPrevious,
 } from "./ui/pagination";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import {
   SearchIcon,
   ArrowUpIcon,
   ArrowDownIcon,
@@ -46,6 +52,7 @@ import {
   MessageSquareIcon,
   SearchXIcon,
   ListTodoIcon,
+  MoreVerticalIcon,
 } from "@lucide/vue";
 
 type SortField = "title" | "priority" | "dueDate" | "createdAt";
@@ -206,7 +213,7 @@ async function confirmDeleteTask() {
 <template>
   <div>
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-      <div class="relative w-72">
+      <div class="relative w-full sm:w-72">
         <SearchIcon
           class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
         />
@@ -270,162 +277,251 @@ async function confirmDeleteTask() {
     </div>
 
     <template v-else>
-      <div class="overflow-x-auto rounded-lg border shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow class="bg-muted hover:bg-muted">
-              <TableHead class="p-0">
+      <!-- sm and up: real table. Same auto-layout-table fix as
+      TeamMemberList.vue — max-w-0 w-full + truncate on the Title column
+      (the only unbounded column) so it absorbs the leftover width instead
+      of the whole row growing to fit; every other column gets
+      w-[1%] whitespace-nowrap so it claims only its content's width. -->
+      <div class="hidden overflow-hidden rounded-lg border shadow-sm sm:block">
+        <div class="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow class="bg-muted hover:bg-muted">
+                <TableHead class="p-0">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    @click="applySort('title')"
+                  >
+                    Title
+                    <ArrowUpIcon
+                      v-if="sortBy === 'title' && sortOrder === 'asc'"
+                      class="size-3.5"
+                    />
+                    <ArrowDownIcon
+                      v-else-if="sortBy === 'title'"
+                      class="size-3.5"
+                    />
+                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                  </button>
+                </TableHead>
+                <TableHead
+                  class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >Status</TableHead
+                >
+                <TableHead class="w-[1%] p-0">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    @click="applySort('priority')"
+                  >
+                    Priority
+                    <ArrowUpIcon
+                      v-if="sortBy === 'priority' && sortOrder === 'asc'"
+                      class="size-3.5"
+                    />
+                    <ArrowDownIcon
+                      v-else-if="sortBy === 'priority'"
+                      class="size-3.5"
+                    />
+                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                  </button>
+                </TableHead>
+                <TableHead
+                  class="max-w-48 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >Assignee</TableHead
+                >
+                <TableHead class="w-[1%] p-0">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    @click="applySort('dueDate')"
+                  >
+                    Due Date
+                    <ArrowUpIcon
+                      v-if="sortBy === 'dueDate' && sortOrder === 'asc'"
+                      class="size-3.5"
+                    />
+                    <ArrowDownIcon
+                      v-else-if="sortBy === 'dueDate'"
+                      class="size-3.5"
+                    />
+                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                  </button>
+                </TableHead>
+                <TableHead
+                  class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >Attachments</TableHead
+                >
+                <TableHead
+                  class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >Comments</TableHead
+                >
+                <TableHead
+                  class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                ></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow
+                v-for="task in taskStore.tasks"
+                :key="task._id"
+                class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
+                @click="openTask(task._id)"
+              >
+                <TableCell
+                  class="max-w-0 w-full truncate px-4 py-3.5 font-medium"
+                  >{{ task.title }}</TableCell
+                >
+                <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                  <Badge variant="outline" class="text-xs">
+                    <span
+                      class="size-2 rounded-full shrink-0"
+                      :style="{
+                        backgroundColor: STATUS_DOT_STYLE[task.status],
+                      }"
+                    />
+                    {{ STATUS_LABELS[task.status] }}
+                  </Badge>
+                </TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                  <Badge variant="outline" class="text-xs"
+                    >P{{ task.priority }}</Badge
+                  >
+                </TableCell>
+                <TableCell class="max-w-48 truncate px-4 py-3.5 text-sm">
+                  {{ assigneeNames(task).join(", ") || "—" }}
+                </TableCell>
+                <TableCell
+                  class="w-[1%] whitespace-nowrap px-4 py-3.5 font-mono text-xs"
+                >
+                  {{
+                    task.dueDate
+                      ? new Date(task.dueDate).toLocaleDateString()
+                      : "—"
+                  }}
+                </TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                  <span class="flex items-center gap-1 text-sm">
+                    <PaperclipIcon class="size-3.5 text-muted-foreground" />
+                    {{ task.attachmentCount }}
+                  </span>
+                </TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                  <span class="flex items-center gap-1 text-sm">
+                    <MessageSquareIcon class="size-3.5 text-muted-foreground" />
+                    {{ task.commentCount }}
+                  </span>
+                </TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                  <div
+                    v-if="canManageTask(task) || canAdministerTasks"
+                    class="flex items-center justify-end gap-1"
+                    @click.stop
+                  >
+                    <Button
+                      v-if="canManageTask(task)"
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      @click="emit('edit', task)"
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      v-if="canAdministerTasks"
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      class="text-destructive"
+                      @click="requestDeleteTask(task._id)"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <!-- below sm: stacked cards instead of a horizontally-scrolling
+      8-column table (which would require sideways scrolling to reach
+      Edit/Delete) — same pattern as TeamMemberList.vue. -->
+      <ul
+        class="divide-y overflow-hidden rounded-lg border shadow-sm sm:hidden"
+      >
+        <li
+          v-for="task in taskStore.tasks"
+          :key="task._id"
+          class="cursor-pointer space-y-2 p-3 active:bg-accent"
+          @click="openTask(task._id)"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <p class="min-w-0 flex-1 truncate font-medium">
+              {{ task.title }}
+            </p>
+            <DropdownMenu v-if="canManageTask(task) || canAdministerTasks">
+              <DropdownMenuTrigger as-child>
                 <button
                   type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('title')"
-                >
-                  Title
-                  <ArrowUpIcon
-                    v-if="sortBy === 'title' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'title'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >Status</TableHead
-              >
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('priority')"
-                >
-                  Priority
-                  <ArrowUpIcon
-                    v-if="sortBy === 'priority' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'priority'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >Assignee</TableHead
-              >
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('dueDate')"
-                >
-                  Due Date
-                  <ArrowUpIcon
-                    v-if="sortBy === 'dueDate' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'dueDate'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >Attachments</TableHead
-              >
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >Comments</TableHead
-              >
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-              ></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow
-              v-for="task in taskStore.tasks"
-              :key="task._id"
-              class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
-              @click="openTask(task._id)"
-            >
-              <TableCell class="px-4 py-3.5 font-medium">{{
-                task.title
-              }}</TableCell>
-              <TableCell class="px-4 py-3.5">
-                <Badge variant="outline" class="text-xs">
-                  <span
-                    class="size-2 rounded-full shrink-0"
-                    :style="{ backgroundColor: STATUS_DOT_STYLE[task.status] }"
-                  />
-                  {{ STATUS_LABELS[task.status] }}
-                </Badge>
-              </TableCell>
-              <TableCell class="px-4 py-3.5">
-                <Badge variant="outline" class="text-xs"
-                  >P{{ task.priority }}</Badge
-                >
-              </TableCell>
-              <TableCell class="px-4 py-3.5 text-sm">
-                {{ assigneeNames(task).join(", ") || "—" }}
-              </TableCell>
-              <TableCell class="px-4 py-3.5 font-mono text-xs">
-                {{
-                  task.dueDate
-                    ? new Date(task.dueDate).toLocaleDateString()
-                    : "—"
-                }}
-              </TableCell>
-              <TableCell class="px-4 py-3.5">
-                <span class="flex items-center gap-1 text-sm">
-                  <PaperclipIcon class="size-3.5 text-muted-foreground" />
-                  {{ task.attachmentCount }}
-                </span>
-              </TableCell>
-              <TableCell class="px-4 py-3.5">
-                <span class="flex items-center gap-1 text-sm">
-                  <MessageSquareIcon class="size-3.5 text-muted-foreground" />
-                  {{ task.commentCount }}
-                </span>
-              </TableCell>
-              <TableCell class="px-4 py-3.5">
-                <div
-                  v-if="canManageTask(task) || canAdministerTasks"
-                  class="flex items-center justify-end gap-1"
+                  class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                  aria-label="Task actions"
                   @click.stop
                 >
-                  <Button
-                    v-if="canManageTask(task)"
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    @click="emit('edit', task)"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    v-if="canAdministerTasks"
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    class="text-destructive"
-                    @click="requestDeleteTask(task._id)"
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+                  <MoreVerticalIcon class="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" @click.stop>
+                <DropdownMenuItem
+                  v-if="canManageTask(task)"
+                  @click="emit('edit', task)"
+                >
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  v-if="canAdministerTasks"
+                  variant="destructive"
+                  @click="requestDeleteTask(task._id)"
+                >
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" class="text-xs">
+              <span
+                class="size-2 rounded-full shrink-0"
+                :style="{ backgroundColor: STATUS_DOT_STYLE[task.status] }"
+              />
+              {{ STATUS_LABELS[task.status] }}
+            </Badge>
+            <Badge variant="outline" class="text-xs"
+              >P{{ task.priority }}</Badge
+            >
+          </div>
+          <div
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+          >
+            <span class="min-w-0 truncate">{{
+              assigneeNames(task).join(", ") || "Unassigned"
+            }}</span>
+            <span v-if="task.dueDate" class="font-mono shrink-0">{{
+              new Date(task.dueDate).toLocaleDateString()
+            }}</span>
+            <span class="flex shrink-0 items-center gap-1">
+              <PaperclipIcon class="size-3.5" />
+              {{ task.attachmentCount }}
+            </span>
+            <span class="flex shrink-0 items-center gap-1">
+              <MessageSquareIcon class="size-3.5" />
+              {{ task.commentCount }}
+            </span>
+          </div>
+        </li>
+      </ul>
 
       <!-- page-number pagination reflecting the real backend total — same
       pattern as TeamListView/ProjectListView. -->

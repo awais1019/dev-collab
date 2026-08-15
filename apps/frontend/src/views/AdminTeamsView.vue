@@ -74,30 +74,62 @@ onMounted(loadTeams);
       :message="error"
       @retry="loadTeams"
     />
-    <p v-else-if="teams.length === 0" class="text-gray-500">No teams.</p>
+    <p v-else-if="teams.length === 0" class="text-muted-foreground">
+      No teams.
+    </p>
 
-    <div v-else class="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Owner</TableHead>
-            <TableHead>Members</TableHead>
-            <TableHead>Created</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="team in teams" :key="team._id">
-            <TableCell>{{ team.name }}</TableCell>
-            <TableCell>{{ team.ownerName }}</TableCell>
-            <TableCell>{{ team.memberCount }}</TableCell>
-            <TableCell class="font-mono text-xs">
-              {{ new Date(team.createdAt).toLocaleDateString() }}
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+    <template v-else>
+      <!-- sm and up: real table. Same auto-layout-table truncation fix as
+      TeamMemberList.vue. -->
+      <div class="hidden overflow-hidden rounded-lg border shadow-sm sm:block">
+        <div class="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead class="max-w-40">Owner</TableHead>
+                <TableHead class="w-[1%] whitespace-nowrap">Members</TableHead>
+                <TableHead class="w-[1%] whitespace-nowrap">Created</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="team in teams" :key="team._id">
+                <TableCell class="max-w-0 w-full truncate">{{
+                  team.name
+                }}</TableCell>
+                <TableCell class="max-w-40 truncate">{{
+                  team.ownerName
+                }}</TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap">{{
+                  team.memberCount
+                }}</TableCell>
+                <TableCell class="w-[1%] whitespace-nowrap font-mono text-xs">
+                  {{ new Date(team.createdAt).toLocaleDateString() }}
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <!-- below sm: stacked cards — same pattern as TeamMemberList.vue. -->
+      <ul
+        class="divide-y overflow-hidden rounded-lg border shadow-sm sm:hidden"
+      >
+        <li v-for="team in teams" :key="team._id" class="space-y-1 p-3">
+          <p class="font-medium truncate">{{ team.name }}</p>
+          <div
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+          >
+            <span class="min-w-0 truncate">Owner: {{ team.ownerName }}</span>
+            <span class="shrink-0">{{ team.memberCount }} members</span>
+            <span class="font-mono shrink-0">{{
+              new Date(team.createdAt).toLocaleDateString()
+            }}</span>
+          </div>
+        </li>
+      </ul>
+    </template>
 
     <Button
       v-if="nextCursor"
