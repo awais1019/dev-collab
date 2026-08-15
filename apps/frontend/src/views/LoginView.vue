@@ -99,7 +99,10 @@ const onSubmit = handleSubmit(async (values) => {
       <div class="flex justify-center mb-6">
         <Logo size="lg" variant="icon" />
       </div>
-      <h1 class="text-xl font-semibold mb-4 text-center">Log In</h1>
+      <h1 class="text-xl font-semibold text-center">Welcome back</h1>
+      <p class="text-sm text-muted-foreground text-center mb-6">
+        Sign in to your teams, projects, and tasks.
+      </p>
 
       <form @submit="onSubmit" class="space-y-4">
         <div>
