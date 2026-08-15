@@ -9,15 +9,14 @@ rules run on the client and the server.
 
 [![CI](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml/badge.svg)](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml)
 
-**Live demo:** _coming soon_ · **Backend:** _coming soon_
+**Live demo:** [dev-collab.tech](https://dev-collab.tech) · **API:** [api.dev-collab.tech](https://api.dev-collab.tech)
 
-<!--
-Screenshots — replace with real captures once the app is deployed:
-![Dashboard](assets/screenshots/dashboard.png)
-![Kanban board](assets/screenshots/board.png)
+![Dashboard](assets/screenshots/dashboard-analytics.png)
+![Teams](assets/screenshots/teams-grid.png)
+![Projects](assets/screenshots/projects-grid.png)
+![Task board](assets/screenshots/task-board.png)
 ![Task detail](assets/screenshots/task-detail.png)
-![Analytics dashboard](assets/screenshots/analytics.png)
--->
+![Team members](assets/screenshots/team-members.png)
 
 ## Features
 
@@ -58,6 +57,12 @@ Platform-wide (not team-scoped) user and team oversight, user
 activate/deactivate (which also revokes their sessions), and aggregate
 stats — gated by a completely separate permission system from team
 roles.
+
+**Responsive UI**
+Every screen — auth, dashboard, teams/projects/tasks, task detail,
+tables, modals, popovers — works from a 320px phone up through 2000px+
+desktop, with dedicated mobile card layouts replacing data tables below
+`sm` rather than forcing horizontal scroll.
 
 ## Architecture
 
@@ -244,16 +249,17 @@ packages/shared/src/
 └── types/             plain response-shape types (backend-controlled, compile-time only)
 ```
 
-Full endpoint list, permission-middleware shapes, and data model are in
-the architecture diagrams above.
+Permission-middleware shapes and the full data model are in the
+architecture diagrams above.
 
 ## Deployment
 
-Target topology: **Heroku** (web dyno + worker dyno) + **MongoDB Atlas**
+Live topology: **Heroku** (web dyno + worker dyno) + **MongoDB Atlas**
 (free M0 tier — a real 3-node replica set, so `session.withTransaction`
-needs no code change) + **Upstash Redis** (free tier, no Heroku Redis
-add-on is free) + a free static host (Cloudflare Pages / Netlify /
-Vercel) for the Vite build.
+runs against genuine multi-node semantics, not a mock) + **Upstash
+Redis** (free tier) for the BullMQ queue + **Vercel** for the Vite build,
+tied together with a custom domain: `dev-collab.tech` (frontend) and
+`api.dev-collab.tech` (backend) as same-registrable-domain subdomains.
 
 **API + worker (Heroku):**
 - `Procfile` at the repo root defines both processes
@@ -262,17 +268,19 @@ Vercel) for the Vite build.
 - `heroku-postbuild` (root `package.json`) builds `@dev-collab/shared`
   then the backend — the frontend is **not** built here, it deploys
   separately.
-- Set `CROSS_SITE_COOKIES=true` — frontend and backend will be on
-  different domains.
+- `CROSS_SITE_COOKIES=true` is set — the frontend and backend are on
+  different subdomains of the same domain (`dev-collab.tech` /
+  `api.dev-collab.tech`).
 
-**Frontend (static host):**
+**Frontend (Vercel):**
 - Build command: `pnpm install && pnpm --filter @dev-collab/shared build && pnpm --filter frontend build`
 - Publish directory: `apps/frontend/dist`
-- Set `VITE_API_URL` at **build time** (it's baked into the bundle, not
-  read at runtime)
-- Requires an **SPA rewrite** (`/*` → `/index.html`) — `vue-router` uses
-  `createWebHistory()`, so without this, refreshing any deep link (e.g.
-  `/tasks/:id`) 404s.
+- `VITE_API_URL` is set at **build time** (it's baked into the bundle,
+  not read at runtime) — changing it requires a redeploy, not just a
+  dashboard edit.
+- `apps/frontend/vercel.json` adds the required **SPA rewrite**
+  (`/*` → `/index.html`) — `vue-router` uses `createWebHistory()`, so
+  without it, refreshing any deep link (e.g. `/tasks/:id`) 404s.
 
 **Note on `packages/shared`:** it ships compiled output
 (`package.json`'s `exports` points at `dist/`, not `src/`), so both the
@@ -284,9 +292,10 @@ enforced in CI and in `heroku-postbuild`, not left to chance.
 releases to Heroku once typecheck, the full Jest suite, and the real
 production build have all passed on that commit. It pushes over Heroku's
 git remote using a `HEROKU_API_KEY` repo secret (a long-lived token from
-`heroku authorizations:create`, not the short-lived `heroku auth:token`).
-The Vercel frontend deploys independently via its own native GitHub
-integration — deliberately not gated on this same CI run.
+`heroku authorizations:create`, not the short-lived `heroku auth:token`),
+and has genuinely fired on real pushes to `main`. The Vercel frontend
+deploys independently via its own native GitHub integration —
+deliberately not gated on this same CI run.
 
 ## Known limitations
 
@@ -303,9 +312,11 @@ integration — deliberately not gated on this same CI run.
 - **No self-service admin promotion**, by design. `role: "admin"` is a
   direct database write, never an app-reachable endpoint — a deliberate
   security boundary, not an oversight.
-- **No headless-browser test coverage.** UI behavior is verified via
-  typecheck + build + code review + direct API checks against a running
-  dev server, not an automated rendered-browser pass.
+- **No permanent headless-browser test suite in CI.** Responsive layout
+  (320px–2000px, every route, every table/dialog/popover) was verified
+  with a real Playwright-driven pass against the running dev server —
+  but that pass was a one-off audit, not a wired-in regression test, so
+  future layout changes aren't automatically re-checked.
 
 ## Roadmap
 
