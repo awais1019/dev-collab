@@ -216,8 +216,8 @@ async function confirmArchiveProject() {
     </p>
 
     <template v-else>
-      <div class="flex items-center justify-between gap-4 mb-4">
-        <div class="relative w-72">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div class="relative w-full sm:w-72">
           <SearchIcon
             class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
           />
@@ -282,7 +282,7 @@ async function confirmArchiveProject() {
       </div>
 
       <template v-else>
-        <div v-if="viewMode === 'grid'" class="grid gap-4 sm:grid-cols-2">
+        <div v-if="viewMode === 'grid'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <ProjectCard
             v-for="project in projectStore.projects"
             :key="project._id"
@@ -291,141 +291,217 @@ async function confirmArchiveProject() {
           />
         </div>
 
-        <div v-else class="overflow-x-auto rounded-lg border shadow-sm">
-          <Table>
-            <TableHeader>
-              <TableRow class="bg-muted hover:bg-muted">
-                <TableHead class="p-0">
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                    @click="applySort('title')"
+        <div v-else>
+          <!-- sm and up: real table. Same auto-layout-table truncation fix
+          as TeamMemberList.vue/TaskListView.vue. -->
+          <div
+            class="hidden overflow-hidden rounded-lg border shadow-sm sm:block"
+          >
+            <div class="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow class="bg-muted hover:bg-muted">
+                    <TableHead class="p-0">
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                        @click="applySort('title')"
+                      >
+                        Title
+                        <ArrowUpIcon
+                          v-if="sortBy === 'title' && sortOrder === 'asc'"
+                          class="size-3.5"
+                        />
+                        <ArrowDownIcon
+                          v-else-if="sortBy === 'title'"
+                          class="size-3.5"
+                        />
+                        <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                      </button>
+                    </TableHead>
+                    <TableHead
+                      class="max-w-40 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                      >Owner</TableHead
+                    >
+                    <TableHead
+                      class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                      >Status</TableHead
+                    >
+                    <TableHead class="w-[1%] p-0">
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                        @click="applySort('taskCount')"
+                      >
+                        Tasks
+                        <ArrowUpIcon
+                          v-if="sortBy === 'taskCount' && sortOrder === 'asc'"
+                          class="size-3.5"
+                        />
+                        <ArrowDownIcon
+                          v-else-if="sortBy === 'taskCount'"
+                          class="size-3.5"
+                        />
+                        <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                      </button>
+                    </TableHead>
+                    <TableHead class="w-[1%] p-0">
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                        @click="applySort('createdAt')"
+                      >
+                        Created
+                        <ArrowUpIcon
+                          v-if="sortBy === 'createdAt' && sortOrder === 'asc'"
+                          class="size-3.5"
+                        />
+                        <ArrowDownIcon
+                          v-else-if="sortBy === 'createdAt'"
+                          class="size-3.5"
+                        />
+                        <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                      </button>
+                    </TableHead>
+                    <TableHead
+                      class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                    ></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow
+                    v-for="project in projectStore.projects"
+                    :key="project._id"
+                    class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
+                    :class="{ 'opacity-70': project.status === 'archived' }"
+                    @click="openProject(project._id)"
                   >
-                    Title
-                    <ArrowUpIcon
-                      v-if="sortBy === 'title' && sortOrder === 'asc'"
-                      class="size-3.5"
-                    />
-                    <ArrowDownIcon
-                      v-else-if="sortBy === 'title'"
-                      class="size-3.5"
-                    />
-                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                  </button>
-                </TableHead>
-                <TableHead
-                  class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                  >Owner</TableHead
+                    <TableCell
+                      class="max-w-0 w-full truncate px-4 py-3.5 font-medium"
+                      >{{ project.title }}</TableCell
+                    >
+                    <TableCell class="max-w-40 truncate px-4 py-3.5">{{
+                      project.ownerName
+                    }}</TableCell>
+                    <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                      <Badge
+                        v-if="project.status === 'archived'"
+                        variant="secondary"
+                      >
+                        Archived
+                      </Badge>
+                      <Badge
+                        v-else
+                        variant="outline"
+                        class="text-status-done border-status-done/40"
+                      >
+                        Active
+                      </Badge>
+                    </TableCell>
+                    <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">{{
+                      project.taskCount
+                    }}</TableCell>
+                    <TableCell
+                      class="w-[1%] whitespace-nowrap px-4 py-3.5 font-mono text-xs"
+                    >
+                      {{ new Date(project.createdAt).toLocaleDateString() }}
+                    </TableCell>
+                    <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                      <div
+                        v-if="canManageProject(project)"
+                        class="flex items-center justify-end gap-1"
+                        @click.stop
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          @click="openEditModal(project)"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          v-if="project.status === 'active'"
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          class="text-destructive"
+                          @click="requestArchiveProject(project._id)"
+                        >
+                          Archive
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <!-- below sm: stacked cards, not a horizontally-scrolling table —
+          same pattern as TeamMemberList.vue/TaskListView.vue. Note "grid"
+          view mode (ProjectCard.vue) already looks like this at every
+          width; this only covers the "list" toggle on narrow screens. -->
+          <ul
+            class="divide-y overflow-hidden rounded-lg border shadow-sm sm:hidden"
+          >
+            <li
+              v-for="project in projectStore.projects"
+              :key="project._id"
+              class="cursor-pointer space-y-2 p-3 active:bg-accent"
+              :class="{ 'opacity-70': project.status === 'archived' }"
+              @click="openProject(project._id)"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <p class="min-w-0 flex-1 truncate font-medium">
+                  {{ project.title }}
+                </p>
+                <div
+                  v-if="canManageProject(project)"
+                  class="flex shrink-0 items-center gap-1"
+                  @click.stop
                 >
-                <TableHead
-                  class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                  >Status</TableHead
-                >
-                <TableHead class="p-0">
-                  <button
+                  <Button
                     type="button"
-                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                    @click="applySort('taskCount')"
-                  >
-                    Tasks
-                    <ArrowUpIcon
-                      v-if="sortBy === 'taskCount' && sortOrder === 'asc'"
-                      class="size-3.5"
-                    />
-                    <ArrowDownIcon
-                      v-else-if="sortBy === 'taskCount'"
-                      class="size-3.5"
-                    />
-                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                  </button>
-                </TableHead>
-                <TableHead class="p-0">
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                    @click="applySort('createdAt')"
-                  >
-                    Created
-                    <ArrowUpIcon
-                      v-if="sortBy === 'createdAt' && sortOrder === 'asc'"
-                      class="size-3.5"
-                    />
-                    <ArrowDownIcon
-                      v-else-if="sortBy === 'createdAt'"
-                      class="size-3.5"
-                    />
-                    <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                  </button>
-                </TableHead>
-                <TableHead
-                  class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                ></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow
-                v-for="project in projectStore.projects"
-                :key="project._id"
-                class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
-                :class="{ 'opacity-70': project.status === 'archived' }"
-                @click="openProject(project._id)"
-              >
-                <TableCell class="px-4 py-3.5 font-medium">{{
-                  project.title
-                }}</TableCell>
-                <TableCell class="px-4 py-3.5">{{
-                  project.ownerName
-                }}</TableCell>
-                <TableCell class="px-4 py-3.5">
-                  <Badge
-                    v-if="project.status === 'archived'"
-                    variant="secondary"
-                  >
-                    Archived
-                  </Badge>
-                  <Badge
-                    v-else
                     variant="outline"
-                    class="text-status-done border-status-done/40"
+                    size="xs"
+                    @click="openEditModal(project)"
                   >
-                    Active
-                  </Badge>
-                </TableCell>
-                <TableCell class="px-4 py-3.5">{{
-                  project.taskCount
-                }}</TableCell>
-                <TableCell class="px-4 py-3.5 font-mono text-xs">
-                  {{ new Date(project.createdAt).toLocaleDateString() }}
-                </TableCell>
-                <TableCell class="px-4 py-3.5">
-                  <div
-                    v-if="canManageProject(project)"
-                    class="flex items-center justify-end gap-1"
-                    @click.stop
+                    Edit
+                  </Button>
+                  <Button
+                    v-if="project.status === 'active'"
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    class="text-destructive"
+                    @click="requestArchiveProject(project._id)"
                   >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      @click="openEditModal(project)"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      v-if="project.status === 'active'"
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      class="text-destructive"
-                      @click="requestArchiveProject(project._id)"
-                    >
-                      Archive
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
+                    Archive
+                  </Button>
+                </div>
+              </div>
+              <div
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+              >
+                <Badge v-if="project.status === 'archived'" variant="secondary">
+                  Archived
+                </Badge>
+                <Badge
+                  v-else
+                  variant="outline"
+                  class="text-status-done border-status-done/40"
+                >
+                  Active
+                </Badge>
+                <span class="min-w-0 truncate">{{ project.ownerName }}</span>
+                <span class="shrink-0">{{ project.taskCount }} tasks</span>
+                <span class="font-mono shrink-0">{{
+                  new Date(project.createdAt).toLocaleDateString()
+                }}</span>
+              </div>
+            </li>
+          </ul>
         </div>
 
         <!-- page-number pagination reflecting the real backend total — same

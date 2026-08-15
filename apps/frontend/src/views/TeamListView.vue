@@ -181,8 +181,8 @@ onMounted(() => {
       <Button size="sm" @click="showCreateModal = true">+ New Team</Button>
     </PageHeader>
 
-    <div class="flex items-center justify-between gap-4 mb-4">
-      <div class="relative w-72">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div class="relative w-full sm:w-72">
         <SearchIcon
           class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
         />
@@ -240,7 +240,7 @@ onMounted(() => {
     </div>
 
     <template v-else>
-      <div v-if="viewMode === 'grid'" class="grid gap-4 sm:grid-cols-2">
+      <div v-if="viewMode === 'grid'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TeamCard
           v-for="team in teamStore.teams"
           :key="team._id"
@@ -248,139 +248,217 @@ onMounted(() => {
         />
       </div>
 
-      <div v-else class="overflow-x-auto rounded-lg border shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow class="bg-muted hover:bg-muted">
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('name')"
-                >
-                  Name
-                  <ArrowUpIcon
-                    v-if="sortBy === 'name' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'name'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >Admin</TableHead
-              >
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('projectCount')"
-                >
-                  Projects
-                  <ArrowUpIcon
-                    v-if="sortBy === 'projectCount' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'projectCount'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('memberCount')"
-                >
-                  Members
-                  <ArrowUpIcon
-                    v-if="sortBy === 'memberCount' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'memberCount'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead class="p-0">
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  @click="applySort('createdAt')"
-                >
-                  Created
-                  <ArrowUpIcon
-                    v-if="sortBy === 'createdAt' && sortOrder === 'asc'"
-                    class="size-3.5"
-                  />
-                  <ArrowDownIcon
-                    v-else-if="sortBy === 'createdAt'"
-                    class="size-3.5"
-                  />
-                  <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
-                </button>
-              </TableHead>
-              <TableHead
-                class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-              ></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow
-              v-for="team in teamStore.teams"
-              :key="team._id"
-              class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
-              @click="openTeam(team._id)"
-            >
-              <TableCell class="px-4 py-3.5 font-medium">{{
-                team.name
-              }}</TableCell>
-              <TableCell class="px-4 py-3.5">{{ team.ownerName }}</TableCell>
-              <TableCell class="px-4 py-3.5">{{ team.projectCount }}</TableCell>
-              <TableCell class="px-4 py-3.5">{{ team.memberCount }}</TableCell>
-              <TableCell class="px-4 py-3.5 font-mono text-xs">
-                {{ new Date(team.createdAt).toLocaleDateString() }}
-              </TableCell>
-              <TableCell class="px-4 py-3.5">
-                <div class="flex items-center justify-end gap-1" @click.stop>
-                  <button
-                    class="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-                    aria-label="View members"
-                    @click="openMembers(team._id)"
+      <div v-else>
+        <!-- sm and up: real table. Same auto-layout-table truncation fix
+        as TeamMemberList.vue/TaskListView.vue. -->
+        <div
+          class="hidden overflow-hidden rounded-lg border shadow-sm sm:block"
+        >
+          <div class="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow class="bg-muted hover:bg-muted">
+                  <TableHead class="p-0">
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      @click="applySort('name')"
+                    >
+                      Name
+                      <ArrowUpIcon
+                        v-if="sortBy === 'name' && sortOrder === 'asc'"
+                        class="size-3.5"
+                      />
+                      <ArrowDownIcon
+                        v-else-if="sortBy === 'name'"
+                        class="size-3.5"
+                      />
+                      <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                    </button>
+                  </TableHead>
+                  <TableHead
+                    class="max-w-40 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                    >Admin</TableHead
                   >
-                    <UsersIcon class="size-4" />
-                  </button>
-                  <DropdownMenu v-if="team.owner === authStore.user?.id">
-                    <DropdownMenuTrigger as-child>
+                  <TableHead class="w-[1%] p-0">
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      @click="applySort('projectCount')"
+                    >
+                      Projects
+                      <ArrowUpIcon
+                        v-if="sortBy === 'projectCount' && sortOrder === 'asc'"
+                        class="size-3.5"
+                      />
+                      <ArrowDownIcon
+                        v-else-if="sortBy === 'projectCount'"
+                        class="size-3.5"
+                      />
+                      <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                    </button>
+                  </TableHead>
+                  <TableHead class="w-[1%] p-0">
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      @click="applySort('memberCount')"
+                    >
+                      Members
+                      <ArrowUpIcon
+                        v-if="sortBy === 'memberCount' && sortOrder === 'asc'"
+                        class="size-3.5"
+                      />
+                      <ArrowDownIcon
+                        v-else-if="sortBy === 'memberCount'"
+                        class="size-3.5"
+                      />
+                      <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                    </button>
+                  </TableHead>
+                  <TableHead class="w-[1%] p-0">
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-1 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      @click="applySort('createdAt')"
+                    >
+                      Created
+                      <ArrowUpIcon
+                        v-if="sortBy === 'createdAt' && sortOrder === 'asc'"
+                        class="size-3.5"
+                      />
+                      <ArrowDownIcon
+                        v-else-if="sortBy === 'createdAt'"
+                        class="size-3.5"
+                      />
+                      <ArrowUpDownIcon v-else class="size-3.5 opacity-40" />
+                    </button>
+                  </TableHead>
+                  <TableHead
+                    class="w-[1%] whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  ></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow
+                  v-for="team in teamStore.teams"
+                  :key="team._id"
+                  class="cursor-pointer even:bg-muted/40 hover:bg-accent transition-colors"
+                  @click="openTeam(team._id)"
+                >
+                  <TableCell
+                    class="max-w-0 w-full truncate px-4 py-3.5 font-medium"
+                    >{{ team.name }}</TableCell
+                  >
+                  <TableCell class="max-w-40 truncate px-4 py-3.5">{{
+                    team.ownerName
+                  }}</TableCell>
+                  <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">{{
+                    team.projectCount
+                  }}</TableCell>
+                  <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">{{
+                    team.memberCount
+                  }}</TableCell>
+                  <TableCell
+                    class="w-[1%] whitespace-nowrap px-4 py-3.5 font-mono text-xs"
+                  >
+                    {{ new Date(team.createdAt).toLocaleDateString() }}
+                  </TableCell>
+                  <TableCell class="w-[1%] whitespace-nowrap px-4 py-3.5">
+                    <div
+                      class="flex items-center justify-end gap-1"
+                      @click.stop
+                    >
                       <button
                         class="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-                        aria-label="Team actions"
+                        aria-label="View members"
+                        @click="openMembers(team._id)"
                       >
-                        <MoreVerticalIcon class="size-4" />
+                        <UsersIcon class="size-4" />
                       </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        variant="destructive"
-                        @click="requestDeleteTeam(team._id)"
-                      >
-                        Delete Team
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+                      <DropdownMenu v-if="team.owner === authStore.user?.id">
+                        <DropdownMenuTrigger as-child>
+                          <button
+                            class="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                            aria-label="Team actions"
+                          >
+                            <MoreVerticalIcon class="size-4" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            variant="destructive"
+                            @click="requestDeleteTeam(team._id)"
+                          >
+                            Delete Team
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+
+        <!-- below sm: stacked cards, not a horizontally-scrolling table —
+        same pattern as TeamMemberList.vue/TaskListView.vue. Note "grid"
+        view mode (TeamCard.vue) already looks like this at every width;
+        this only covers the "list" toggle on narrow screens. -->
+        <ul
+          class="divide-y overflow-hidden rounded-lg border shadow-sm sm:hidden"
+        >
+          <li
+            v-for="team in teamStore.teams"
+            :key="team._id"
+            class="cursor-pointer space-y-2 p-3 active:bg-accent"
+            @click="openTeam(team._id)"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <p class="min-w-0 flex-1 truncate font-medium">
+                {{ team.name }}
+              </p>
+              <div class="flex shrink-0 items-center gap-1" @click.stop>
+                <button
+                  class="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                  aria-label="View members"
+                  @click="openMembers(team._id)"
+                >
+                  <UsersIcon class="size-4" />
+                </button>
+                <DropdownMenu v-if="team.owner === authStore.user?.id">
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      class="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                      aria-label="Team actions"
+                    >
+                      <MoreVerticalIcon class="size-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      @click="requestDeleteTeam(team._id)"
+                    >
+                      Delete Team
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+            <div
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+            >
+              <span class="min-w-0 truncate">Admin: {{ team.ownerName }}</span>
+              <span class="shrink-0">{{ team.projectCount }} projects</span>
+              <span class="shrink-0">{{ team.memberCount }} members</span>
+              <span class="font-mono shrink-0">{{
+                new Date(team.createdAt).toLocaleDateString()
+              }}</span>
+            </div>
+          </li>
+        </ul>
       </div>
 
       <!-- page-number pagination reflecting the real backend total — a
