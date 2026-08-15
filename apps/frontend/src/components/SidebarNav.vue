@@ -104,13 +104,13 @@ const linkClass =
           <button
             class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
           >
-            <Avatar class="size-7">
+            <Avatar class="size-7 shrink-0">
               <AvatarImage v-if="avatarSrc" :src="avatarSrc" alt="" />
               <AvatarFallback class="text-xs">
                 {{ authStore.user?.name?.[0]?.toUpperCase() ?? "?" }}
               </AvatarFallback>
             </Avatar>
-            <span class="truncate">{{ authStore.user?.name }}</span>
+            <span class="min-w-0 truncate">{{ authStore.user?.name }}</span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" class="w-56">

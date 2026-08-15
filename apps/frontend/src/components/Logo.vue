@@ -22,7 +22,17 @@ const props = withDefaults(
 // height-only — the lockup is a wide, non-square graphic (icon + baked-in
 // wordmark), so width must scale automatically (w-auto) rather than being
 // forced equal to height the way the old inline-SVG size-* classes did.
-const HEIGHT_CLASSES = { sm: "h-5", md: "h-7", lg: "h-12" } as const;
+// "sm" is a responsive ladder (its only call site is SidebarNav.vue,
+// confirmed via grep — safe to change without affecting "md"/"lg", which
+// stay fixed-size for the auth pages): h-5 in the narrow mobile Sheet
+// (where the sidebar's whole nav column is 288px wide), stepping up at
+// md/lg to look proportional in the real 240px desktop sidebar instead of
+// staying pinned to a phone-appropriate size on a 1920px+ screen.
+const HEIGHT_CLASSES = {
+  sm: "h-5 md:h-6 lg:h-7",
+  md: "h-7",
+  lg: "h-12",
+} as const;
 
 const src = computed(() =>
   props.variant === "icon" ? iconIndigo : lockupLight,
