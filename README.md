@@ -13,7 +13,9 @@ rules run on the client and the server.
 
 ![Dashboard](assets/screenshots/dashboard-analytics.png)
 ![Teams](assets/screenshots/teams-grid.png)
+![Teams list view](assets/screenshots/teams-list.png)
 ![Projects](assets/screenshots/projects-grid.png)
+![Projects list view](assets/screenshots/projects-list.png)
 ![Task board](assets/screenshots/task-board.png)
 ![Task detail](assets/screenshots/task-detail.png)
 ![Team members](assets/screenshots/team-members.png)
