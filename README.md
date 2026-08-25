@@ -1,15 +1,12 @@
-# dev-collab
+# 🤝 dev-collab
 
-A GitHub/Linear-style team collaboration app — teams, projects, tasks,
-comments, activity history, real-time-feeling notifications, and an
-analytics dashboard — built as a portfolio project on a pnpm monorepo:
-**Express + MongoDB** backend, **Vue 3** frontend, and a shared
-**Zod schema/type package** consumed by both, so the same validation
-rules run on the client and the server.
+A GitHub/Linear-style team collaboration app: teams, projects, tasks, comments, activity history, in-app notifications and an analytics dashboard. It's a portfolio project on a pnpm monorepo, Express + MongoDB on the backend and Vue 3 on the frontend, with a shared Zod schema package so the same validation rules run on both sides instead of getting duplicated (and drifting).
 
 [![CI](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml/badge.svg)](https://github.com/awais1019/dev-collab/actions/workflows/ci.yml)
 
 **Live demo:** [dev-collab.tech](https://dev-collab.tech) · **API:** [api.dev-collab.tech](https://api.dev-collab.tech)
+
+## 📸 Screenshots
 
 ![Dashboard](assets/screenshots/dashboard-analytics.png)
 ![Teams](assets/screenshots/teams-grid.png)
@@ -20,67 +17,40 @@ rules run on the client and the server.
 ![Task detail](assets/screenshots/task-detail.png)
 ![Team members](assets/screenshots/team-members.png)
 
-## Features
+## ✨ Features
 
 **Auth**
-Email/password with mandatory email verification (Nodemailer + Gmail
-SMTP), Google OAuth with automatic account linking, JWT access tokens
-kept in memory only, rotating httpOnly-cookie refresh tokens, and a
-route guard that also enforces platform-admin-only pages.
+Email/password signup with mandatory email verification (Nodemailer + Gmail SMTP), plus Google OAuth that auto-links to an existing account by email. Access tokens live in memory only, refresh tokens are rotating httpOnly cookies, and there's a route guard for platform-admin-only pages.
 
 **Teams & projects**
-Create teams, invite existing users by search, per-team roles
-(admin/member) independent of a user's platform-wide role, promote/demote
-members, soft-deleted (archived) projects that stay queryable for
-historical data.
+Create a team, invite existing users by search, assign per-team roles (admin/member) that are independent of a user's platform-wide role, promote/demote members. Projects can be archived instead of deleted so historical data stays queryable.
 
 **Tasks**
-Kanban board (todo / in-progress / done) plus a paginated list view,
-priority (P1–P5), due dates, an assignee picker constrained to the task's
-own team, file attachments, and a per-task activity timeline.
+Kanban board (todo / in-progress / done) plus a paginated list view. Priority levels (P1-P5), due dates, an assignee picker scoped to the task's own team, file attachments, and a per-task activity timeline.
 
 **Comments & activity**
-Threaded, cursor-paginated comments per task; a read-only activity feed
-recording every status change and assignee change.
+Threaded, cursor-paginated comments on tasks, and a read-only activity feed that logs status and assignee changes.
 
 **Notifications**
-In-app bell, backed by a real background job queue (BullMQ + Redis) and
-a separate worker process — task assignment and new comments enqueue a
-job, the worker turns it into a `Notification` document, the frontend
-polls on demand.
+An in-app bell backed by a real background job queue (BullMQ + Redis) with a separate worker process. Task assignment and new comments enqueue a job, the worker turns it into a notification document, and the frontend polls when the dropdown opens.
 
 **Analytics**
-Team-scoped dashboard built on MongoDB aggregation pipelines: task
-status/priority breakdowns, an 8-week completion trend, overdue count,
-and a per-project completion table.
+A team-scoped dashboard built on MongoDB aggregation pipelines: status/priority breakdowns, an 8-week completion trend, overdue count, and a per-project completion table.
 
 **Admin panel**
-Platform-wide (not team-scoped) user and team oversight, user
-activate/deactivate (which also revokes their sessions), and aggregate
-stats — gated by a completely separate permission system from team
-roles.
+Platform-wide user and team oversight (not team-scoped), user activate/deactivate that also revokes sessions, and aggregate stats. Runs on a completely separate permission system from team roles.
 
 **Responsive UI**
-Every screen — auth, dashboard, teams/projects/tasks, task detail,
-tables, modals, popovers — works from a 320px phone up through 2000px+
-desktop, with dedicated mobile card layouts replacing data tables below
-`sm` rather than forcing horizontal scroll.
+Every screen works from a 320px phone up to a 2000px+ desktop, with dedicated mobile card layouts replacing data tables below `sm` instead of forcing horizontal scroll.
 
-## Architecture
+## 🧱 Architecture
 
-**Architecture & data flow overview**
 ![Architecture overview](assets/diagrams/architecture.png)
-
-**Deployed system topology**
 ![System topology](assets/diagrams/topology.png)
-
-**Authenticated request lifecycle & authorization**
 ![Request lifecycle](assets/diagrams/request-lifecycle.png)
-
-**Data model**
 ![Data model](assets/diagrams/data-model.png)
 
-The repo is a pnpm workspace with three packages:
+It's a pnpm workspace, three packages:
 
 ```
 apps/backend    Express API — TypeScript, ESM, Mongoose, JWT auth
@@ -88,78 +58,34 @@ apps/frontend   Vue 3 + TypeScript + Vite + Pinia + Vue Router + Tailwind v4
 packages/shared @dev-collab/shared — Zod schemas + response types, imported by both
 ```
 
-The backend and a separate notification **worker process** both run from
-the same `apps/backend` codebase but are two independent entry points
-(`src/server.ts` / `src/worker.ts`) — the worker is never on the HTTP
-request path, so a Redis outage degrades notifications, not the API.
+The notification worker runs from the same `apps/backend` codebase but is a separate entry point (`src/worker.ts` vs `src/server.ts`). It never sits on the HTTP request path, so if Redis goes down, notifications degrade but the API keeps working.
 
-## Engineering decisions worth reading
+## 🧠 A few things worth explaining
 
-A few things in this codebase exist because of a specific bug or tradeoff,
-not by default:
+Some of this exists because of a bug I actually hit, not because it looked good in a tutorial:
 
-- **Two independent permission systems, deliberately not conflated.**
-  `User.role` (`user`/`admin`) is global and JWT-checked with no DB hit
-  (`requireRole`); `Team.members[].role` (`admin`/`member`) is per-team and
-  always re-checked against the database (`requireTeamRole`). A platform
-  admin has *no* automatic standing inside a team they haven't joined.
-  Resource access chains this through 1/2/3/4-hop middleware —
-  `requireTeamRole` → `requireProjectTeamRole` (Project→Team) →
-  `requireTaskAccess` (Task→Project→Team) →
-  `requireCommentAccess` (Comment→Task→Project→Team) — each generalized
-  from the last rather than duplicated.
-- **A real self-assign privilege-escalation path was found and closed.**
-  Any team member could self-assign a task, which then satisfied an
-  assignee-inclusive "can manage" check and unlocked delete. Fixed with a
-  narrower `assertCanAdministerTask` (team-admin OR project-owner, no
-  assignee branch) used specifically for assignment and delete, while
-  edit stays assignee-inclusive by design.
-- **Access token in memory, refresh token rotated + hashed.** The JWT
-  access token never touches `localStorage`; the refresh token is an
-  httpOnly cookie, rotated on every use, and stored as a SHA-256 hash
-  with a Mongo TTL index — not the raw token. The axios interceptor
-  (`apps/frontend/src/services/api.ts`) single-flights concurrent 401s
-  through one shared refresh call, since two pages firing simultaneous
-  requests at token-expiry would otherwise race two rotations and force
-  a spurious logout.
-- **Multi-collection writes share one Mongo transaction.** Team deletion
-  cascades and task status/assignee changes (which also write an
-  `ActivityLog` row) run inside `session.withTransaction`, against a
-  real single-node replica set even in tests (`mongodb-memory-server`'s
-  `MongoMemoryReplSet`) — not a mock.
-- **Two pagination strategies, chosen per access pattern.** Teams,
-  projects, and tasks use offset (`page`/`pageSize`/`total`) because
-  they're filterable, sortable lists. Comments, notifications, activity,
-  and admin lists use opaque base64url keyset cursors
-  (`{createdAt, id}`), because they're append-only feeds where offset
-  pagination would skip or duplicate rows as new items arrive.
-- **Notifications degrade gracefully by design.** `enqueueNotification()`
-  wraps the BullMQ `.add()` call in try/catch and only logs on failure —
-  a Redis outage never breaks the request that triggered it. Verified by
-  stopping the Redis container mid-session and confirming task
-  creation still returns 201.
-- **One shared Zod schema per request contract.** Every mutating
-  endpoint's validation rule lives once in `packages/shared`, imported by
-  the backend's `validate()` middleware and the frontend's form
-  validation (VeeValidate on Login/Register, manual `safeParse` elsewhere)
-  — never re-declared on either side.
+- **Two permission systems, kept separate on purpose.** `User.role` (user/admin) is global and checked straight off the JWT, no DB hit. `Team.members[].role` (admin/member) is per-team and always re-checked against the database. A platform admin gets no automatic power inside a team they haven't joined. Getting from a comment down to its team takes a few hops of middleware (`requireTeamRole` → `requireProjectTeamRole` → `requireTaskAccess` → `requireCommentAccess`), each one built on the last instead of copy-pasted.
+- **I found and closed a real privilege-escalation bug.** Any team member could self-assign a task, and that satisfied the "assignee can manage" check, which unlocked delete. Fixed by splitting out a narrower `assertCanAdministerTask` (team-admin or project-owner only, no assignee shortcut) that guards assignment and delete specifically, while edit stays assignee-inclusive.
+- **Access token in memory, refresh token rotated and hashed.** The JWT never touches `localStorage`. The refresh token is an httpOnly cookie, rotates on every use, and is stored as a SHA-256 hash with a Mongo TTL index, not the raw value. There's a single-flight guard in the axios interceptor so two tabs hitting a 401 at the same time share one refresh call instead of racing each other into a logout.
+- **Multi-collection writes share one Mongo transaction.** Team deletion cascades, and task status/assignee changes (which also write an ActivityLog row), run inside `session.withTransaction`. Even in tests this hits a real single-node replica set via `mongodb-memory-server`'s `MongoMemoryReplSet`, not a mock.
+- **Two pagination strategies.** Teams, projects, and tasks are filterable/sortable lists, so they use plain offset pagination (`page`/`pageSize`/`total`). Comments, notifications, activity, and admin lists are append-only feeds, so they use opaque base64url keyset cursors (`{createdAt, id}`) instead. Offset pagination on a feed that's still growing skips or duplicates rows.
+- **Notifications fail quietly.** `enqueueNotification()` wraps the BullMQ `.add()` in a try/catch and just logs on failure. I tested this by killing the Redis container mid-session and confirming task creation still returned 201.
+- **One Zod schema per request contract.** Every mutating endpoint's validation lives once in `packages/shared`, used by the backend's `validate()` middleware and by the frontend forms. Never redeclared on either side.
 
-## Tech stack
+## 🛠 Tech stack
 
 | Layer | Choices |
 |---|---|
 | Backend | Express 4, TypeScript 5.9, Mongoose 9, Zod 4, JWT, bcrypt, Multer, Nodemailer, BullMQ + ioredis, Helmet, pino |
 | Frontend | Vue 3, TypeScript, Vite, Pinia, Vue Router, Tailwind v4, shadcn-vue (reka-ui), Chart.js, VeeValidate, vue-sonner |
-| Shared | Zod 4 schemas/types, consumed as source in dev and compiled `dist/` output in production |
-| Data | MongoDB (single-node replica set for transactions), Redis (BullMQ queue) |
-| Testing | Jest 30 + Supertest + `mongodb-memory-server` (real in-memory replica set, not mocked Mongo) |
-| CI | GitHub Actions — backend typecheck/test/build, frontend typecheck/build, run in parallel |
+| Shared | Zod 4 schemas/types — consumed as source in dev, compiled `dist/` in production |
+| Data | MongoDB (single-node replica set, needed for transactions), Redis (BullMQ queue) |
+| Testing | Jest 30 + Supertest + `mongodb-memory-server` (a real in-memory replica set, not a mocked driver) |
+| CI | GitHub Actions — backend and frontend jobs run in parallel |
 
-## Testing
+## 🧪 Testing
 
-**123 backend tests** across 11 files, run against a real in-memory
-MongoDB replica set (so transactions are genuinely exercised) with Redis
-and outbound email mocked:
+123 backend tests across 11 files, run against a real in-memory MongoDB replica set so transactions actually get exercised, with Redis and outbound email mocked.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -181,7 +107,7 @@ pnpm --filter backend exec jest tests/team.test.ts     # one file
 pnpm --filter backend exec jest -t "removes a member"  # one test
 ```
 
-## Local setup
+## 🚀 Local setup
 
 **Prerequisites:** Node 22, pnpm 11, Podman or Docker (for Mongo + Redis).
 
@@ -214,7 +140,7 @@ App runs at `http://localhost:5173`, API at `http://localhost:4000`.
 | `REDIS_URL` | no | warns and falls back to `127.0.0.1:6379`; notifications silently no-op if wrong |
 | `FRONTEND_URL` | yes in prod | CORS origin + email/OAuth redirect target |
 | `CROSS_SITE_COOKIES` | no | set `true` only when frontend and backend are on different domains |
-| `CORS_EXTRA_ORIGINS` | no | comma-separated extra origins CORS also accepts alongside `FRONTEND_URL` — e.g. both the old and new frontend host during a domain cutover |
+| `CORS_EXTRA_ORIGINS` | no | comma-separated extra origins CORS also accepts alongside `FRONTEND_URL`, e.g. both the old and new frontend host during a domain cutover |
 | `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` | yes for email | verification + resend emails |
 | `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_CALLBACK_URL` | no | Google Sign-In; app works without it |
 
@@ -224,7 +150,7 @@ App runs at `http://localhost:5173`, API at `http://localhost:4000`.
 |---|---|
 | `VITE_API_URL` | e.g. `http://localhost:4000/api`; baked in at **build time**, not runtime |
 
-## Project structure
+## 🗂️ Project structure
 
 ```
 apps/backend/src/
@@ -251,80 +177,46 @@ packages/shared/src/
 └── types/             plain response-shape types (backend-controlled, compile-time only)
 ```
 
-Permission-middleware shapes and the full data model are in the
-architecture diagrams above.
+Permission-middleware shapes and the full data model are in the architecture diagrams above.
 
-## Deployment
+## 🌐 Deployment
 
-Live topology: **Heroku** (web dyno + worker dyno) + **MongoDB Atlas**
-(free M0 tier — a real 3-node replica set, so `session.withTransaction`
-runs against genuine multi-node semantics, not a mock) + **Upstash
-Redis** (free tier) for the BullMQ queue + **Vercel** for the Vite build,
-tied together with a custom domain: `dev-collab.tech` (frontend) and
-`api.dev-collab.tech` (backend) as same-registrable-domain subdomains.
+Live on Heroku (web dyno + worker dyno) + MongoDB Atlas (free M0, but a real 3-node replica set so transactions run against genuine multi-node semantics) + Upstash Redis (free tier) for the BullMQ queue + Vercel for the frontend build. Both sides share a domain: `dev-collab.tech` for the frontend, `api.dev-collab.tech` for the API.
 
 **API + worker (Heroku):**
-- `Procfile` at the repo root defines both processes
-  (`web: node apps/backend/dist/server.js`,
-  `worker: node apps/backend/dist/worker.js`).
-- `heroku-postbuild` (root `package.json`) builds `@dev-collab/shared`
-  then the backend — the frontend is **not** built here, it deploys
-  separately.
-- `CROSS_SITE_COOKIES=true` is set — the frontend and backend are on
-  different subdomains of the same domain (`dev-collab.tech` /
-  `api.dev-collab.tech`).
+- `Procfile` at the repo root defines both processes (`web: node apps/backend/dist/server.js`, `worker: node apps/backend/dist/worker.js`).
+- `heroku-postbuild` builds `@dev-collab/shared` then the backend. The frontend isn't built here, it deploys separately.
+- `CROSS_SITE_COOKIES=true` is set since frontend and backend live on different subdomains of the same domain.
 
 **Frontend (Vercel):**
 - Build command: `pnpm install && pnpm --filter @dev-collab/shared build && pnpm --filter frontend build`
 - Publish directory: `apps/frontend/dist`
-- `VITE_API_URL` is set at **build time** (it's baked into the bundle,
-  not read at runtime) — changing it requires a redeploy, not just a
-  dashboard edit.
-- `apps/frontend/vercel.json` adds the required **SPA rewrite**
-  (`/*` → `/index.html`) — `vue-router` uses `createWebHistory()`, so
-  without it, refreshing any deep link (e.g. `/tasks/:id`) 404s.
+- `VITE_API_URL` gets baked into the bundle at build time, so changing it means a redeploy, not just a dashboard edit.
+- `apps/frontend/vercel.json` adds the SPA rewrite (`/*` → `/index.html`) that `vue-router`'s `createWebHistory()` needs, or refreshing a deep link like `/tasks/:id` 404s.
 
-**Note on `packages/shared`:** it ships compiled output
-(`package.json`'s `exports` points at `dist/`, not `src/`), so both the
-backend and frontend builds above depend on building it first — this is
-enforced in CI and in `heroku-postbuild`, not left to chance.
+**`packages/shared` ships compiled output.** Its `package.json` exports point at `dist/`, not `src/`, so both builds above depend on building it first. That's enforced in CI and in `heroku-postbuild`.
 
-**CI → Heroku auto-deploy:** `.github/workflows/ci.yml` has a third job,
-`deploy`, gated on `needs: [backend, frontend]` — a push to `main` only
-releases to Heroku once typecheck, the full Jest suite, and the real
-production build have all passed on that commit. It pushes over Heroku's
-git remote using a `HEROKU_API_KEY` repo secret (a long-lived token from
-`heroku authorizations:create`, not the short-lived `heroku auth:token`),
-and has genuinely fired on real pushes to `main`. The Vercel frontend
-deploys independently via its own native GitHub integration —
-deliberately not gated on this same CI run.
+**CI → Heroku auto-deploy:** the `deploy` job in `.github/workflows/ci.yml` is gated on `needs: [backend, frontend]`, so a push to `main` only reaches Heroku once typecheck, the full Jest suite, and the real production build have all passed on that commit. It pushes over Heroku's git remote with a long-lived `HEROKU_API_KEY`, and it's actually fired on real pushes, not just in theory. The Vercel frontend deploys independently through its own GitHub integration.
 
-## Known limitations
+## ⚠️ Known limitations
 
-- **File uploads have no UI.** The backend routes, Multer config, and
-  `Task.attachments` schema are fully built and test-covered, but the
-  upload controls were deliberately removed from the frontend — local
-  disk storage doesn't survive a PaaS's ephemeral filesystem or multiple
-  instances, and a real object store decision (S3/Cloudinary/etc.) is
-  still open.
-- **No real email for task/comment notifications** — only the in-app
-  bell. Only auth email (verification, resend) actually sends.
-- **No websockets.** The notification bell fetches on dropdown-open only;
-  no push, no polling interval.
-- **No self-service admin promotion**, by design. `role: "admin"` is a
-  direct database write, never an app-reachable endpoint — a deliberate
-  security boundary, not an oversight.
-- **No permanent headless-browser test suite in CI.** Responsive layout
-  (320px–2000px, every route, every table/dialog/popover) was verified
-  with a real Playwright-driven pass against the running dev server —
-  but that pass was a one-off audit, not a wired-in regression test, so
-  future layout changes aren't automatically re-checked.
+- **File uploads have no UI.** The backend routes, Multer config, and `Task.attachments` schema are built and tested, but I pulled the upload controls from the frontend. Local disk storage doesn't survive a PaaS's ephemeral filesystem or multiple instances, and I haven't picked an object store (S3/Cloudinary/etc.) yet.
+- **No real email for task/comment notifications**, only the in-app bell. Auth email (verification, resend) is the only email that actually sends.
+- **No websockets.** The notification bell only fetches when you open the dropdown. No push, no polling interval.
+- **No self-service admin promotion**, on purpose. `role: "admin"` is a direct database write, not an app-reachable endpoint.
+- **No headless-browser test suite wired into CI.** I did verify the responsive layout (320px-2000px, every route, every table/dialog/popover) with a real Playwright pass against the running dev server, but that was a one-off audit, not a regression test. Future layout changes won't get automatically re-checked.
 
-## Roadmap
+## 🎯 Up next
 
-Deferred, tracked internally:
-- VeeValidate on the Team/Project/Task/Comment modals (currently only on
-  Login/Register)
-- A real object-store decision for uploads
-- An email-invite-to-join-team flow (current: admin adds an existing
-  verified user by search)
+- VeeValidate on the Team/Project/Task/Comment modals (currently only Login/Register have it)
+- Actually pick an object store for uploads
+- An email-invite-to-join-team flow (right now an admin has to add an existing verified user by search)
+
+## 🎓 What I learned
+
+This was my first time building a monorepo with a genuinely shared package between frontend and backend, and the first time I've had to think hard about two independent permission systems living in the same app. A few things that stuck:
+
+- Finding the self-assign privilege-escalation bug taught me to think about authorization from the attacker's side, not just "does the happy path work."
+- Testing against a real in-memory Mongo replica set (instead of mocking the driver) caught transaction bugs that a mock never would have.
+- Splitting auth into access-token-in-memory + rotated-hashed-refresh-cookie was more work than `localStorage`, but it's the difference between "looks secure" and actually being harder to exploit.
+- Shipping the worker as a separate process from day one, instead of bolting it on later, made the "Redis dies, API keeps working" behavior almost free instead of a retrofit.
